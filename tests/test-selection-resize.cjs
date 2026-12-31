@@ -1,0 +1,27 @@
+const {chromium}=require('playwright-core');
+const assert=require('node:assert/strict');
+const {pathToFileURL}=require('node:url');
+const path=require('node:path');
+(async()=>{
+ const b=await chromium.launch({executablePath:process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true});
+ const p=await b.newPage({viewport:{width:1600,height:1000}}); const errors=[]; p.on('pageerror',e=>errors.push(e.message));
+ const url=pathToFileURL(path.resolve(__dirname,'../index.html')).href; await p.goto(url); await p.evaluate(()=>localStorage.clear()); await p.reload();
+ assert.equal(await p.locator('[role="separator"]').count(),1);
+ await p.fill('#aiInput','已有草稿');
+ const chats=await p.locator('#aiMessages .msg').count();
+ await p.evaluate(()=>{const n=document.querySelector('.lesson-hero h2');const r=document.createRange();r.selectNodeContents(n);getSelection().removeAllRanges();getSelection().addRange(r);document.dispatchEvent(new PointerEvent('pointerup',{bubbles:true}));});
+ await p.waitForTimeout(60); assert(await p.locator('#selectionAsk').isVisible()); await p.click('#selectionAsk');
+ assert.match(await p.inputValue('#aiInput'),/^已有草稿\n\n请解释下面这段内容：/); assert.equal(await p.locator('#aiMessages .msg').count(),chats);
+ await p.click('[data-tab="lab"]');
+ const code=await p.inputValue('#codeEditor');
+ await p.locator('#codeEditor').evaluate(el=>{el.focus();el.setSelectionRange(0,18);el.dispatchEvent(new PointerEvent('pointerup',{bubbles:true}));});
+ await p.waitForTimeout(60); await p.click('#selectionAsk'); assert((await p.inputValue('#aiInput')).endsWith(code.slice(0,18))); assert.equal(await p.locator('#aiMessages .msg').count(),chats);
+ const h=p.locator('#dockResizeHandle'); await h.focus(); await h.press('Home'); assert.equal(await h.getAttribute('aria-valuenow'),'280'); await h.press('ArrowLeft'); assert.equal(await h.getAttribute('aria-valuenow'),'290'); await h.press('End'); const max=Number(await h.getAttribute('aria-valuemax'));assert.equal(Number(await h.getAttribute('aria-valuenow')),max);
+ const rect=await h.boundingBox(); await p.mouse.move(rect.x+4,rect.y+100);await p.mouse.down();await p.mouse.move(rect.x+104,rect.y+100);await p.mouse.up();const dragWidth=Number(await h.getAttribute('aria-valuenow'));assert.equal(dragWidth,max-100);
+ await p.reload();assert.equal(Number(await h.getAttribute('aria-valuenow')),dragWidth);
+ await p.setViewportSize({width:375,height:812});await p.click('#aiOpenBtn');await h.focus();await h.press('End');await p.waitForTimeout(350);
+ const mobile=await p.locator('#aiPanel').evaluate(el=>({left:el.getBoundingClientRect().left,right:el.getBoundingClientRect().right,width:el.getBoundingClientRect().width,doc:document.documentElement.scrollWidth,vw:innerWidth}));assert(mobile.left>=0 && mobile.right<=376 && mobile.doc<=375,JSON.stringify(mobile));
+ const session=await p.context().newCDPSession(p);const hr=await h.boundingBox();await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:hr.x+4,y:hr.y+80}]});await session.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:hr.x+44,y:hr.y+80}]});await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});assert(Number(await h.getAttribute('aria-valuenow'))<359);
+ await p.click('#dockCloseBtn');await p.click('[data-tab="lecture"]');await p.locator('.lesson-hero h2').evaluate(n=>{const r=document.createRange();r.selectNodeContents(n);getSelection().removeAllRanges();getSelection().addRange(r);document.dispatchEvent(new PointerEvent('pointerup',{bubbles:true}));});await p.waitForTimeout(50);await p.click('#selectionAsk');assert.equal(await p.locator('#aiOpenBtn').getAttribute('aria-expanded'),'true');assert((await p.inputValue('#aiInput')).includes('从 Python'));
+ assert.deepEqual(errors,[]);console.log('PASS selection draft append/no send, textarea selection, single resize implementation, keyboard/Home/End, mouse drag, reload persistence, mobile bounds, touch drag, mobile selection opens assistant; zero page errors');await b.close();
+})().catch(e=>{console.error(e);process.exit(1)});

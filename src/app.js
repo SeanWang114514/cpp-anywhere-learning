@@ -1388,6 +1388,51 @@
     }
   }
 
+
+  function bindSelectionAndResize() {
+    const ask = document.createElement("button");
+    ask.id = "selectionAsk"; ask.className = "selection-ask"; ask.textContent = "问 AI"; ask.hidden = true;
+    ask.type = "button"; document.body.appendChild(ask);
+    let selected = "";
+    function hide() { ask.hidden = true; }
+    function capture(e) {
+      if (e && e.target.closest && e.target.closest("#selectionAsk")) return;
+      const el = document.activeElement;
+      let text = "", rect;
+      if (el && el.matches("#codeEditor,#dockCodeEditor,#noteInput,#dockNoteInput,#questionInput,#dockQuestionInput")) {
+        text = el.value.slice(el.selectionStart, el.selectionEnd); rect = el.getBoundingClientRect();
+      } else {
+        const sel = window.getSelection();
+        if (sel && sel.rangeCount && !sel.isCollapsed) {
+          const range = sel.getRangeAt(0);
+          const node = range.commonAncestorContainer.nodeType === 1 ? range.commonAncestorContainer : range.commonAncestorContainer.parentElement;
+          if (node && node.closest("#content,#dockLab,#dockNotes")) { text = sel.toString(); rect = range.getBoundingClientRect(); }
+        }
+      }
+      if (!text.trim() || !rect) { hide(); return; }
+      selected = text.slice(0, 12000);
+      ask.hidden = false;
+      ask.style.left = Math.max(8, Math.min(window.innerWidth - 86, rect.right - 70)) + "px";
+      ask.style.top = Math.max(8, Math.min(window.innerHeight - 44, rect.bottom + 6)) + "px";
+    }
+    ask.addEventListener("pointerdown", e => e.preventDefault());
+    ask.addEventListener("click", () => {
+      const text = selected; hide();
+      saveEditorIfNeeded(); state.settings.dockClosed = false;
+      if (isDockOverlay()) document.body.classList.add("ai-open");
+      setDockTab("assistant"); applyLayoutState();
+      const input = $("#aiInput");
+      input.value += (input.value ? "\n\n" : "") + "请解释下面这段内容：\n\n" + text;
+      input.focus(); input.selectionStart = input.selectionEnd = input.value.length;
+      saveState();
+    });
+    document.addEventListener("pointerup", e => setTimeout(() => capture(e), 0));
+    document.addEventListener("keyup", e => { if (e.key === "Escape") hide(); else if (e.shiftKey || e.key.startsWith("Arrow")) capture(e); });
+    document.addEventListener("scroll", hide, true);
+    window.addEventListener("resize", hide);
+
+  }
+
   function bindGlobalEvents() {
     const content = $("#content");
     if (content) content.addEventListener("click", handleContentClick);
@@ -1485,6 +1530,7 @@
     getP(state.activeLesson).lastVisited = Date.now();
     saveState();
     bindGlobalEvents();
+    bindSelectionAndResize();
     renderAll();
     setInterval(() => {
       if (document.visibilityState === "visible") {

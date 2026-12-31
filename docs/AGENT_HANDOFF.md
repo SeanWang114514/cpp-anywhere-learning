@@ -33,3 +33,11 @@
 - 把课程数据和图片继续按 lesson 拆分时，保持 `window.LESSONS`、`window.COURSE_IMAGES` 和 `window.HERO_IMG` 的兼容接口。
 - 变更编辑器、运行器、localStorage schema 或 Godbolt 请求体时，先运行完整 `npm test`。
 - 发布前检查 `git diff --stat`、构建产物大小，并确认没有把本地 API key、浏览器截图或临时输出加入仓库。
+
+## 2026-12-31 更新
+
+- src/dock-resize.js 为唯一调宽实现，由构建脚本内嵌；不要重复注入。
+- src/app.js 中划词功能仅追加草稿，不发送模型请求。
+- 新增 tests/test-selection-resize.cjs 和 tests/test-curriculum.cjs，npm test 已包含它们。
+- 课程保留 l0—l5，共 37 节；来源与先修/题目/验收安排见 curriculum-sources.md。
+- 默认代码已适配 JSCPP；完整流状态检查另列真实 C++17 示例。
