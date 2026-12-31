@@ -1,0 +1,11 @@
+node_modules/
+*.log
+*.tmp
+playwright-report/
+test-results/
+tests/*.png
+lesson00/jscpp-src/
+.env
+.env.*
+!*.example
+vendor/*.map

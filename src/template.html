@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>C++ 随处学</title>
+<style>
+/*__STYLES__*/
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-logo">C++</div>
+      <div>
+        <h1>C++ 随处学</h1>
+        <p>从 Python 到 C++ 的学习笔记</p>
+      </div>
+      <button class="icon-btn text side-close" id="sidebarCloseBtn" type="button" title="收起目录" aria-label="收起目录">收起</button>
+    </div>
+
+    <div class="side-card">
+      <div class="side-progress-top">
+        <div class="ring" id="sideRing" style="--p:0"><span id="sideRingPct">0%</span></div>
+        <div class="side-progress-info">
+          <h3>学习进度</h3>
+          <p id="sideSummary">完成 0/6 课</p>
+        </div>
+      </div>
+      <div class="side-mini-stats">
+        <div class="side-mini-stat"><b id="sideDone">0/6</b><span>完成课程</span></div>
+        <div class="side-mini-stat"><b id="sideXp">0</b><span>累计 XP</span></div>
+        <div class="side-mini-stat"><b id="sideStreak">0 天</b><span>连续学习</span></div>
+      </div>
+    </div>
+
+    <div class="side-section-title">课程路线</div>
+    <nav class="lesson-nav" id="lessonNav" aria-label="课程目录"></nav>
+
+    <div class="side-footer">
+      <button class="side-btn" id="exportBtn" title="导出学习记录为 JSON">导出记录</button>
+      <label class="side-btn import-label" title="导入之前导出的 JSON">导入记录<input type="file" id="importInput" accept="application/json,.json" hidden></label>
+      <button class="side-btn" id="dashBtn" title="查看学习报告">学习报告</button>
+      <button class="side-btn" id="settingsBtn" title="设置">设置</button>
+      <button class="side-btn wide" id="resetBtn" title="清空学习进度">重置进度</button>
+    </div>
+  </aside>
+
+  <main class="main" id="main">
+    <header class="topbar">
+      <button class="icon-btn menu-btn" id="menuBtn" type="button" title="打开 / 收起目录" aria-label="打开 / 收起目录" aria-controls="sidebar" aria-expanded="true">目录</button>
+      <div class="crumbs">
+        <span>课程</span><span>/</span><b id="crumbTitle">00 · 从 Python 到 C++：第一次编译</b>
+      </div>
+      <div class="top-stats">
+        <span class="chip xp" id="xpChip">0 XP</span>
+        <span class="chip streak" id="streakChip">连续 0 天</span>
+        <button class="icon-btn text" id="aiOpenBtn" type="button" title="打开 / 收起侧栏" aria-label="打开 / 收起侧栏" aria-controls="aiPanel" aria-expanded="true">侧栏</button>
+        <button class="theme-switch" id="themeBtn" type="button" role="switch" aria-checked="false" title="切换白天 / 黑夜模式" aria-label="切换白天 / 黑夜模式">
+          <span data-theme-opt="light">白天</span>
+          <span data-theme-opt="dark">黑夜</span>
+        </button>
+      </div>
+    </header>
+    <div class="content" id="content"></div>
+  </main>
+
+  <aside class="ai-panel dock-panel" id="aiPanel" aria-label="侧栏">
+    <div class="dock-top">
+      <div class="dock-tabs" id="dockTabs" role="tablist" aria-label="侧栏内容">
+        <button class="dock-tab active" type="button" role="tab" data-dock="assistant">助教</button>
+        <button class="dock-tab" type="button" role="tab" data-dock="lab">实验室</button>
+        <button class="dock-tab" type="button" role="tab" data-dock="notes">笔记</button>
+      </div>
+      <button class="icon-btn text" id="dockCloseBtn" type="button" title="关闭侧栏" aria-label="关闭侧栏">关闭</button>
+    </div>
+    <section class="dock-view dock-assistant" id="dockAssistant">
+      <div class="ai-head">
+        <div class="ai-avatar">助</div>
+        <div class="ai-head-info">
+          <b>助教</b>
+          <span id="aiStatus">本地规则问答</span>
+        </div>
+        <button class="icon-btn text" id="aiSettingsBtn" type="button" title="设置" aria-label="设置">设置</button>
+      </div>
+      <div class="ai-messages" id="aiMessages"></div>
+      <div class="ai-quick" id="aiQuick">
+        <button class="quick-chip" data-quick="解释当前代码">解释代码</button>
+        <button class="quick-chip" data-quick="给我一点提示">给我提示</button>
+        <button class="quick-chip" data-quick="这段代码为什么报错？">排查报错</button>
+        <button class="quick-chip" data-quick="我该学什么？">学习建议</button>
+      </div>
+      <div class="ai-input">
+        <textarea id="aiInput" placeholder="输入问题，例如：这段代码是什么意思？"></textarea>
+        <button id="aiSend" title="发送" aria-label="发送">发送</button>
+      </div>
+    </section>
+    <section class="dock-view dock-lab" id="dockLab" hidden></section>
+    <section class="dock-view dock-notes" id="dockNotes" hidden></section>
+  </aside>
+</div>
+
+<div class="backdrop" id="backdrop"></div>
+<div class="modal-backdrop" id="modalBackdrop"></div>
+<div class="toast-wrap" id="toastWrap"></div>
+
+<script>
+/*__JSCPP__*/
+</script>
+<script>
+/*__LESSONS__*/
+</script>
+<script>
+/*__HERO__*/
+</script>
+<script>
+/*__APP__*/
+</script>
+</body>
+</html>
