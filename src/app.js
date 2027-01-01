@@ -452,7 +452,7 @@
     const compare = (l.pythonCompare || []).map(row => `<tr>
       <td>${esc(row.concept)}</td>
       <td><code>${esc(row.python)}</code></td>
-      <td><code>${esc(row.cpp)}</code></td>
+      <td class="cpp-col"><code>${esc(row.cpp)}</code></td>
       <td>${esc(row.note)}</td>
     </tr>`).join("");
     const sections = (l.sections || []).map(sec => `<div class="section-block card">
@@ -477,7 +477,7 @@
       <div class="card">
         <h3>Python 与 C++ 对照</h3>
         <table class="compare-table">
-          <thead><tr><th>概念</th><th>Python</th><th>C++</th><th>说明</th></tr></thead>
+          <thead><tr><th>概念</th><th>Python</th><th class="cpp-col">C++<span class="cpp-tag">重点</span></th><th>说明</th></tr></thead>
           <tbody>${compare}</tbody>
         </table>
       </div>
