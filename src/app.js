@@ -1812,8 +1812,8 @@
       if (!text.trim() || !rect) { hide(); return; }
       selected = text.slice(0, 12000);
       ask.hidden = false;
-      ask.style.left = Math.max(8, Math.min(window.innerWidth - 66, rect.right - 54)) + "px";
-      ask.style.top = Math.max(8, Math.min(window.innerHeight - 38, rect.bottom + 6)) + "px";
+      ask.style.left = Math.max(8, Math.min(window.innerWidth - 60, rect.right - 50)) + "px";
+      ask.style.top = Math.max(8, Math.min(window.innerHeight - 34, rect.bottom + 6)) + "px";
     }
     ask.addEventListener("pointerdown", e => e.preventDefault());
     ask.addEventListener("click", () => {

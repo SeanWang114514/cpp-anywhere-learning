@@ -947,7 +947,7 @@ body.sidebar-closed.dock-closed .app{grid-template-columns:minmax(0,1fr);}
 #dockResizeHandle:focus-visible { box-shadow:inset 0 0 0 2px var(--accent); }
 body.dock-resizing, body.dock-resizing * { cursor:col-resize!important; user-select:none!important; }
 
-.selection-ask{position:fixed;z-index:150;padding:6px 12px;border-radius:5px;background:var(--accent);color:var(--bg);box-shadow:0 3px 16px #0004;font-size:13px;line-height:1.2;font-weight:700}
+.selection-ask{position:fixed;z-index:150;padding:5px 11px;border-radius:4px;background:var(--accent);color:var(--bg);box-shadow:0 3px 16px #0004;font-size:12px;line-height:1.2;font-weight:700}
 
 /* Generated UI artwork */
 .brand-logo.has-img, .brand-logo:has(img) { background: transparent; box-shadow: none; padding: 0; }
@@ -4715,8 +4715,8 @@ window.HERO_IMG = "data:image/jpeg;base64,/9j/2wBDAAYGBgYGBgYHBwYJCgkKCQ0MCwsMDR
       if (!text.trim() || !rect) { hide(); return; }
       selected = text.slice(0, 12000);
       ask.hidden = false;
-      ask.style.left = Math.max(8, Math.min(window.innerWidth - 66, rect.right - 54)) + "px";
-      ask.style.top = Math.max(8, Math.min(window.innerHeight - 38, rect.bottom + 6)) + "px";
+      ask.style.left = Math.max(8, Math.min(window.innerWidth - 60, rect.right - 50)) + "px";
+      ask.style.top = Math.max(8, Math.min(window.innerHeight - 34, rect.bottom + 6)) + "px";
     }
     ask.addEventListener("pointerdown", e => e.preventDefault());
     ask.addEventListener("click", () => {

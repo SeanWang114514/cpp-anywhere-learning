@@ -939,7 +939,7 @@ body.sidebar-closed.dock-closed .app{grid-template-columns:minmax(0,1fr);}
 #dockResizeHandle:focus-visible { box-shadow:inset 0 0 0 2px var(--accent); }
 body.dock-resizing, body.dock-resizing * { cursor:col-resize!important; user-select:none!important; }
 
-.selection-ask{position:fixed;z-index:150;padding:6px 12px;border-radius:5px;background:var(--accent);color:var(--bg);box-shadow:0 3px 16px #0004;font-size:13px;line-height:1.2;font-weight:700}
+.selection-ask{position:fixed;z-index:150;padding:5px 11px;border-radius:4px;background:var(--accent);color:var(--bg);box-shadow:0 3px 16px #0004;font-size:12px;line-height:1.2;font-weight:700}
 
 /* Generated UI artwork */
 .brand-logo.has-img, .brand-logo:has(img) { background: transparent; box-shadow: none; padding: 0; }
