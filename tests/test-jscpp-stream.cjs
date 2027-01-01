@@ -49,6 +49,9 @@ int main() { int x = 0; if (cin >> x) cout << "ok" << x; else cout << "fail"; re
       const bangCode = `#include <iostream>
 using namespace std;
 int main() { int x = 0; cin >> x; if (!cin) cout << "bad"; else cout << "good" << x; return 0; }`;
+      const shortCode = `#include <iostream>
+using namespace std;
+int main() { int year, age; cin >> year >> age; cout << "出生年份: " << year - age << endl; return 0; }`;
       return {
         valid: run(userCode, "2026\n15\n"),
         nonNumeric: run(userCode, "abc\n15\n"),
@@ -60,6 +63,10 @@ int main() { int x = 0; cin >> x; if (!cin) cout << "bad"; else cout << "good" <
         ifOk: run(ifCode, "7\n"),
         ifEmpty: run(ifCode, ""),
         bangCin: run(bangCode, "abc"),
+        shortInput: run(shortCode, "17"),
+        uninitZero: run(`#include <iostream>
+using namespace std;
+int main() { int a, b; cout << a << "|" << b; return 0; }`, ""),
       };
     });
     for (const [name, r] of Object.entries(results)) assert.equal(r.error, undefined, `${name}: ${r.error}`);
@@ -73,8 +80,11 @@ int main() { int x = 0; cin >> x; if (!cin) cout << "bad"; else cout << "good" <
     assert.equal(results.ifOk.output, "ok7");
     assert.equal(results.ifEmpty.output, "fail");
     assert.equal(results.bangCin.output, "bad");
+    assert.equal(results.shortInput.rc, 0);
+    assert.equal(results.shortInput.output.trim(), "出生年份: 17");
+    assert.equal(results.uninitZero.output, "0|0");
     assert.deepEqual(errors, []);
-    console.log("PASS: JSCPP istream operator! supports !(cin >> x), if(cin >> x), while(cin >> x), !cin and failbit on bad/missing input");
+    console.log("PASS: JSCPP istream operator!, failbit on bad/missing input, and uninitialized primitives default to 0 (no NaN overflow)");
   } finally {
     await browser.close();
   }

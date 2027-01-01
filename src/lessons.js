@@ -191,13 +191,13 @@ window.LESSONS = [
       "prompt": "读入当前年份和周岁年龄，假设今年生日已过，用年份减去年龄计算出生年份。在代码中写一行 Python 对照注释，不需要把注释输出。",
       "steps": [
         "声明两个 int 变量：year 和 age。",
-        "用 cin >> year >> age; 一次读入两个整数。",
+        "用 cin >> year >> age; 一次读入两个整数，并用 if (!(cin >> year >> age)) 处理输入不足或非数字。",
         "输出 year - age 的结果。",
         "用 // 写一行注释，说明 Python 里你会怎么写。",
         "自测 2026 0 → 2026、2026 18 → 2008；前提是今年生日已过，不把年龄近似当成精确生日。"
       ],
       "hint": "C++ 的注释是 // 单行注释或 /* ... */ 多行注释，Python 的 # 在 C++ 里是预处理指令开头，不是注释。",
-      "solution": "#include <iostream>\nusing namespace std;\n\nint main() {\n    int year, age;\n    cin >> year >> age;\n    // Python: print(year - age)\n    cout << \"出生年份: \" << year - age << endl;\n    return 0;\n}"
+      "solution": "#include <iostream>\nusing namespace std;\n\nint main() {\n    int year = 0, age = 0;\n    if (!(cin >> year >> age)) {\n        cout << \"输入错误\" << endl;\n        return 1;\n    }\n    // Python: print(year - age)\n    cout << \"出生年份: \" << year - age << endl;\n    return 0;\n}"
     },
     "quiz": [
       {
