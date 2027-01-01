@@ -992,3 +992,10 @@ body.dock-resizing, body.dock-resizing * { cursor:col-resize!important; user-sel
 .roadmap-item.done b, .roadmap-item i { color: var(--green); font-style: normal; }
 .roadmap-note { margin: 8px 0 0; font-size: 10.5px; color: var(--faint); line-height: 1.6; }
 @media (max-width: 600px) { .roadmap-day { flex-direction: column; align-items: flex-start; } .roadmap-label { flex: none; } }
+
+/* Back-to-top button on the right side of the lecture pane */
+.main-back-top { position: fixed; right: calc(var(--dock-width-desktop, 380px) + 22px); bottom: 24px; z-index: 30; width: 42px; height: 42px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--border); background: var(--panel); color: var(--text); box-shadow: 0 4px 16px rgba(0, 0, 0, .22); transition: right .2s ease, transform .15s ease, background .15s ease, color .15s ease, border-color .15s ease; }
+.main-back-top:hover { background: var(--accent); border-color: var(--accent); color: var(--panel); transform: translateY(-2px); }
+.main-back-top .ic { width: 18px; height: 18px; }
+body.dock-closed .main-back-top { right: 22px; }
+@media (max-width: 1320px) { .main-back-top { right: 22px; } }

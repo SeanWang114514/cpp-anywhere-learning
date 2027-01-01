@@ -1001,6 +1001,13 @@ body.dock-resizing, body.dock-resizing * { cursor:col-resize!important; user-sel
 .roadmap-note { margin: 8px 0 0; font-size: 10.5px; color: var(--faint); line-height: 1.6; }
 @media (max-width: 600px) { .roadmap-day { flex-direction: column; align-items: flex-start; } .roadmap-label { flex: none; } }
 
+/* Back-to-top button on the right side of the lecture pane */
+.main-back-top { position: fixed; right: calc(var(--dock-width-desktop, 380px) + 22px); bottom: 24px; z-index: 30; width: 42px; height: 42px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--border); background: var(--panel); color: var(--text); box-shadow: 0 4px 16px rgba(0, 0, 0, .22); transition: right .2s ease, transform .15s ease, background .15s ease, color .15s ease, border-color .15s ease; }
+.main-back-top:hover { background: var(--accent); border-color: var(--accent); color: var(--panel); transform: translateY(-2px); }
+.main-back-top .ic { width: 18px; height: 18px; }
+body.dock-closed .main-back-top { right: 22px; }
+@media (max-width: 1320px) { .main-back-top { right: 22px; } }
+
 </style>
 </head>
 <body>
@@ -1033,6 +1040,7 @@ body.dock-resizing, body.dock-resizing * { cursor:col-resize!important; user-sel
   <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3M12 17h.01"/></symbol>
   <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></symbol>
   <symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="M19 12H5M12 19l-7-7 7-7"/></symbol>
+  <symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></symbol>
   <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></symbol>
   <symbol id="i-flame" viewBox="0 0 24 24"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></symbol>
   <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></symbol>
@@ -1096,6 +1104,7 @@ body.dock-resizing, body.dock-resizing * { cursor:col-resize!important; user-sel
       </div>
     </header>
     <div class="content" id="content"></div>
+    <button class="main-back-top" id="backTopBtn" type="button" title="回到顶部" aria-label="回到顶部" hidden><svg class="ic" aria-hidden="true"><use href="#i-arrow-up"/></svg></button>
   </main>
 
   <aside class="ai-panel dock-panel" id="aiPanel" aria-label="侧栏">
@@ -2974,7 +2983,7 @@ window.HERO_IMG = "data:image/jpeg;base64,/9j/2wBDAAYGBgYGBgYHBwYJCgkKCQ0MCwsMDR
     return {
       code: null, stdin: null, read: false, readXp: false, runs: 0, lastRunOk: false, runXp: false,
       exercisePassed: false, quiz: { answers: {}, best: 0, passed: false, attempts: 0, submitted: false },
-      notes: "", questions: "", timeSpent: 0, lastVisited: null, completed: false
+      notes: "", questions: "", timeSpent: 0, lastVisited: null, completed: false, lectureScroll: 0
     };
   }
   function defaultState() {
@@ -3007,6 +3016,7 @@ window.HERO_IMG = "data:image/jpeg;base64,/9j/2wBDAAYGBgYGBgYHBwYJCgkKCQ0MCwsMDR
       p.quiz = Object.assign({ answers: {}, best: 0, passed: false, attempts: 0, submitted: false }, rawQuiz);
       p.quiz.answers = p.quiz.answers && typeof p.quiz.answers === "object" ? p.quiz.answers : {};
       if (typeof rawQuiz.submitted !== "boolean") p.quiz.submitted = Object.keys(p.quiz.answers).length > 0;
+      p.lectureScroll = Number.isFinite(Number(p.lectureScroll)) && Number(p.lectureScroll) > 0 ? Math.round(Number(p.lectureScroll)) : 0;
       s.lessons[l.id] = p;
     });
     if (!s.lessons[s.activeLesson]) s.activeLesson = (LESSONS[0] && LESSONS[0].id) || "l0";
@@ -3596,6 +3606,7 @@ window.HERO_IMG = "data:image/jpeg;base64,/9j/2wBDAAYGBgYGBgYHBwYJCgkKCQ0MCwsMDR
     renderDock();
     attachTabListeners("main");
     if (p.lastRunResult) setOutput(p.lastRunResult);
+    updateBackTopButton();
   }
 
   function attachTabListeners(prefix = "main") {
@@ -4247,21 +4258,51 @@ window.HERO_IMG = "data:image/jpeg;base64,/9j/2wBDAAYGBgYGBgYHBwYJCgkKCQ0MCwsMDR
     if (isDockOverlay()) { document.body.classList.remove("ai-open"); applyLayoutState(); }
     else { state.settings.dockClosed = true; saveState(); applyLayoutState(); }
   }
+  function rememberLectureScroll() {
+    if (state.tab !== "lecture") return;
+    const main = $("#main");
+    if (!main) return;
+    currentProgress().lectureScroll = Math.max(0, Math.round(main.scrollTop));
+  }
+  function updateBackTopButton() {
+    const btn = $("#backTopBtn");
+    if (!btn) return;
+    const main = $("#main");
+    btn.hidden = !(main && state.tab === "lecture" && main.scrollTop > 240);
+  }
+  function restoreLectureScroll() {
+    const main = $("#main");
+    if (!main) return;
+    const y = Math.max(0, Number(currentProgress().lectureScroll) || 0);
+    main.scrollTop = y;
+    updateBackTopButton();
+  }
   function setMainTab(tab) {
     saveEditorIfNeeded();
+    if (state.tab === "lecture") rememberLectureScroll();
     state.tab = tab;
     if (tab === "lab" || tab === "notes") state.dockTab = tab;
     else if (state.dockTab === "lab" || state.dockTab === "notes") state.dockTab = "assistant";
     saveState();
     renderContent();
-    const main = $("#main"); if (main) main.scrollTo({ top: 0, behavior: "smooth" });
+    if (tab === "lecture") restoreLectureScroll();
+    else {
+      const main = $("#main"); if (main) main.scrollTo({ top: 0, behavior: "smooth" });
+      updateBackTopButton();
+    }
   }
   function setDockTab(tab) {
     saveEditorIfNeeded();
+    const enteringLabOrNotes = tab === "lab" || tab === "notes";
+    if (state.tab === "lecture" && enteringLabOrNotes) rememberLectureScroll();
     state.dockTab = tab;
-    if (tab === "lab" || tab === "notes") state.tab = tab;
+    if (enteringLabOrNotes) state.tab = tab;
     saveState();
     renderContent();
+    if (enteringLabOrNotes) {
+      const main = $("#main"); if (main) main.scrollTo({ top: 0, behavior: "smooth" });
+    }
+    updateBackTopButton();
   }
   function applyTheme() {
     const theme = state.settings.theme === "dark" ? "dark" : "light";
@@ -4531,12 +4572,15 @@ window.HERO_IMG = "data:image/jpeg;base64,/9j/2wBDAAYGBgYGBgYHBwYJCgkKCQ0MCwsMDR
       return;
     }
     if (action === "open-code") {
+      rememberLectureScroll();
       p.code = btn.dataset.code || "";
       if (p.stdin == null) p.stdin = l.lab.stdin;
       state.tab = "lab";
       state.dockTab = "lab";
       saveState();
       renderContent();
+      const main = $("#main"); if (main) main.scrollTo({ top: 0, behavior: "smooth" });
+      updateBackTopButton();
       toast("代码已载入实验室，点击「运行」试试", "ok");
       return;
     }
@@ -4557,6 +4601,7 @@ window.HERO_IMG = "data:image/jpeg;base64,/9j/2wBDAAYGBgYGBgYHBwYJCgkKCQ0MCwsMDR
     if (action === "goto-lecture") { setMainTab("lecture"); return; }
     if (action === "next-lesson") {
       saveEditorIfNeeded();
+      rememberLectureScroll();
       const idx = LESSONS.findIndex(x => x.id === l.id);
       const next = LESSONS[idx + 1];
       if (next) {
@@ -4628,6 +4673,7 @@ window.HERO_IMG = "data:image/jpeg;base64,/9j/2wBDAAYGBgYGBgYHBwYJCgkKCQ0MCwsMDR
     if (action === "export-json") { exportProgress(); return; }
     if (action === "goto-lesson") {
       saveEditorIfNeeded();
+      rememberLectureScroll();
       const id = btn.dataset.lesson;
       if (id && lessonById(id)) {
         state.activeLesson = id;
@@ -4693,11 +4739,18 @@ window.HERO_IMG = "data:image/jpeg;base64,/9j/2wBDAAYGBgYGBgYHBwYJCgkKCQ0MCwsMDR
   function bindGlobalEvents() {
     const content = $("#content");
     if (content) content.addEventListener("click", handleContentClick);
+    const main = $("#main");
+    if (main) main.addEventListener("scroll", updateBackTopButton, { passive: true });
+    const backTop = $("#backTopBtn");
+    if (backTop) backTop.addEventListener("click", () => {
+      if (main) main.scrollTo({ top: 0, behavior: "smooth" });
+    });
     const nav = $("#lessonNav");
     if (nav) nav.addEventListener("click", e => {
       const btn = e.target.closest("[data-lesson]");
       if (!btn) return;
       saveEditorIfNeeded();
+      rememberLectureScroll();
       const id = btn.dataset.lesson;
       if (!lessonById(id)) return;
       state.activeLesson = id;
@@ -4783,7 +4836,7 @@ window.HERO_IMG = "data:image/jpeg;base64,/9j/2wBDAAYGBgYGBgYHBwYJCgkKCQ0MCwsMDR
       if (e.key === "Escape") { closeModal(); closePanels(); }
     });
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") saveEditorIfNeeded(); });
-    window.addEventListener("beforeunload", () => { saveEditorIfNeeded(); saveState(); });
+    window.addEventListener("beforeunload", () => { rememberLectureScroll(); saveEditorIfNeeded(); saveState(); });
   }
 
   function init() {
@@ -4797,6 +4850,7 @@ window.HERO_IMG = "data:image/jpeg;base64,/9j/2wBDAAYGBgYGBgYHBwYJCgkKCQ0MCwsMDR
     bindGlobalEvents();
     bindSelectionAndResize();
     renderAll();
+    if (state.tab === "lecture") restoreLectureScroll();
     setInterval(() => {
       if (document.visibilityState === "visible") {
         const p = currentProgress();

@@ -80,7 +80,7 @@
     return {
       code: null, stdin: null, read: false, readXp: false, runs: 0, lastRunOk: false, runXp: false,
       exercisePassed: false, quiz: { answers: {}, best: 0, passed: false, attempts: 0, submitted: false },
-      notes: "", questions: "", timeSpent: 0, lastVisited: null, completed: false
+      notes: "", questions: "", timeSpent: 0, lastVisited: null, completed: false, lectureScroll: 0
     };
   }
   function defaultState() {
@@ -113,6 +113,7 @@
       p.quiz = Object.assign({ answers: {}, best: 0, passed: false, attempts: 0, submitted: false }, rawQuiz);
       p.quiz.answers = p.quiz.answers && typeof p.quiz.answers === "object" ? p.quiz.answers : {};
       if (typeof rawQuiz.submitted !== "boolean") p.quiz.submitted = Object.keys(p.quiz.answers).length > 0;
+      p.lectureScroll = Number.isFinite(Number(p.lectureScroll)) && Number(p.lectureScroll) > 0 ? Math.round(Number(p.lectureScroll)) : 0;
       s.lessons[l.id] = p;
     });
     if (!s.lessons[s.activeLesson]) s.activeLesson = (LESSONS[0] && LESSONS[0].id) || "l0";
@@ -702,6 +703,7 @@
     renderDock();
     attachTabListeners("main");
     if (p.lastRunResult) setOutput(p.lastRunResult);
+    updateBackTopButton();
   }
 
   function attachTabListeners(prefix = "main") {
@@ -1353,21 +1355,51 @@
     if (isDockOverlay()) { document.body.classList.remove("ai-open"); applyLayoutState(); }
     else { state.settings.dockClosed = true; saveState(); applyLayoutState(); }
   }
+  function rememberLectureScroll() {
+    if (state.tab !== "lecture") return;
+    const main = $("#main");
+    if (!main) return;
+    currentProgress().lectureScroll = Math.max(0, Math.round(main.scrollTop));
+  }
+  function updateBackTopButton() {
+    const btn = $("#backTopBtn");
+    if (!btn) return;
+    const main = $("#main");
+    btn.hidden = !(main && state.tab === "lecture" && main.scrollTop > 240);
+  }
+  function restoreLectureScroll() {
+    const main = $("#main");
+    if (!main) return;
+    const y = Math.max(0, Number(currentProgress().lectureScroll) || 0);
+    main.scrollTop = y;
+    updateBackTopButton();
+  }
   function setMainTab(tab) {
     saveEditorIfNeeded();
+    if (state.tab === "lecture") rememberLectureScroll();
     state.tab = tab;
     if (tab === "lab" || tab === "notes") state.dockTab = tab;
     else if (state.dockTab === "lab" || state.dockTab === "notes") state.dockTab = "assistant";
     saveState();
     renderContent();
-    const main = $("#main"); if (main) main.scrollTo({ top: 0, behavior: "smooth" });
+    if (tab === "lecture") restoreLectureScroll();
+    else {
+      const main = $("#main"); if (main) main.scrollTo({ top: 0, behavior: "smooth" });
+      updateBackTopButton();
+    }
   }
   function setDockTab(tab) {
     saveEditorIfNeeded();
+    const enteringLabOrNotes = tab === "lab" || tab === "notes";
+    if (state.tab === "lecture" && enteringLabOrNotes) rememberLectureScroll();
     state.dockTab = tab;
-    if (tab === "lab" || tab === "notes") state.tab = tab;
+    if (enteringLabOrNotes) state.tab = tab;
     saveState();
     renderContent();
+    if (enteringLabOrNotes) {
+      const main = $("#main"); if (main) main.scrollTo({ top: 0, behavior: "smooth" });
+    }
+    updateBackTopButton();
   }
   function applyTheme() {
     const theme = state.settings.theme === "dark" ? "dark" : "light";
@@ -1637,12 +1669,15 @@
       return;
     }
     if (action === "open-code") {
+      rememberLectureScroll();
       p.code = btn.dataset.code || "";
       if (p.stdin == null) p.stdin = l.lab.stdin;
       state.tab = "lab";
       state.dockTab = "lab";
       saveState();
       renderContent();
+      const main = $("#main"); if (main) main.scrollTo({ top: 0, behavior: "smooth" });
+      updateBackTopButton();
       toast("代码已载入实验室，点击「运行」试试", "ok");
       return;
     }
@@ -1663,6 +1698,7 @@
     if (action === "goto-lecture") { setMainTab("lecture"); return; }
     if (action === "next-lesson") {
       saveEditorIfNeeded();
+      rememberLectureScroll();
       const idx = LESSONS.findIndex(x => x.id === l.id);
       const next = LESSONS[idx + 1];
       if (next) {
@@ -1734,6 +1770,7 @@
     if (action === "export-json") { exportProgress(); return; }
     if (action === "goto-lesson") {
       saveEditorIfNeeded();
+      rememberLectureScroll();
       const id = btn.dataset.lesson;
       if (id && lessonById(id)) {
         state.activeLesson = id;
@@ -1799,11 +1836,18 @@
   function bindGlobalEvents() {
     const content = $("#content");
     if (content) content.addEventListener("click", handleContentClick);
+    const main = $("#main");
+    if (main) main.addEventListener("scroll", updateBackTopButton, { passive: true });
+    const backTop = $("#backTopBtn");
+    if (backTop) backTop.addEventListener("click", () => {
+      if (main) main.scrollTo({ top: 0, behavior: "smooth" });
+    });
     const nav = $("#lessonNav");
     if (nav) nav.addEventListener("click", e => {
       const btn = e.target.closest("[data-lesson]");
       if (!btn) return;
       saveEditorIfNeeded();
+      rememberLectureScroll();
       const id = btn.dataset.lesson;
       if (!lessonById(id)) return;
       state.activeLesson = id;
@@ -1889,7 +1933,7 @@
       if (e.key === "Escape") { closeModal(); closePanels(); }
     });
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") saveEditorIfNeeded(); });
-    window.addEventListener("beforeunload", () => { saveEditorIfNeeded(); saveState(); });
+    window.addEventListener("beforeunload", () => { rememberLectureScroll(); saveEditorIfNeeded(); saveState(); });
   }
 
   function init() {
@@ -1903,6 +1947,7 @@
     bindGlobalEvents();
     bindSelectionAndResize();
     renderAll();
+    if (state.tab === "lecture") restoreLectureScroll();
     setInterval(() => {
       if (document.visibilityState === "visible") {
         const p = currentProgress();
