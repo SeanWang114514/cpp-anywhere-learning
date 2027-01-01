@@ -4,9 +4,11 @@
   const LESSONS = window.LESSONS || [];
   const HERO_IMG = window.HERO_IMG || "";
   const COURSE_IMAGES = window.COURSE_IMAGES || {};
+  const UI_ICONS = window.UI_ICONS || {};
   const STORAGE_KEY = "cpp-academy-progress-v1";
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+  const icon = (name, cls = "") => `<svg class="ic${cls ? " " + cls : ""}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 
   const ACHIEVEMENTS = [
     { id: "first_day", icon: "启", name: "启程", desc: "第一次打开学习工作台", xp: 10 },
@@ -58,6 +60,18 @@
       .replace(/"/g, "&quot;")
       .replace(/'/g, "&#39;");
   }
+  function applyUiIcons() {
+    const brand = $("#brandLogo");
+    if (brand && UI_ICONS.brand) {
+      brand.classList.add("has-img");
+      brand.innerHTML = `<img src="${esc(UI_ICONS.brand)}" alt="C++ 随处学标志">`;
+    }
+    const avatar = $("#aiAvatar");
+    if (avatar && UI_ICONS["ai-avatar"]) {
+      avatar.classList.add("has-img");
+      avatar.innerHTML = `<img src="${esc(UI_ICONS["ai-avatar"])}" alt="助教头像">`;
+    }
+  }
   function domId(prefix, name) { return prefix === "main" ? name : prefix + name[0].toUpperCase() + name.slice(1); }
   function stripAnsi(s) {
     return String(s || "").replace(/\x1b\[[0-9;]*[A-Za-z]/g, "").replace(/\r/g, "");
@@ -65,7 +79,7 @@
   function defaultLessonProgress() {
     return {
       code: null, stdin: null, read: false, readXp: false, runs: 0, lastRunOk: false, runXp: false,
-      exercisePassed: false, quiz: { answers: {}, best: 0, passed: false, attempts: 0 },
+      exercisePassed: false, quiz: { answers: {}, best: 0, passed: false, attempts: 0, submitted: false },
       notes: "", questions: "", timeSpent: 0, lastVisited: null, completed: false
     };
   }
@@ -93,9 +107,12 @@
     s.chat = Array.isArray(raw.chat) ? raw.chat : [];
     s.lessons = raw.lessons && typeof raw.lessons === "object" ? raw.lessons : {};
     LESSONS.forEach(l => {
-      const p = Object.assign(defaultLessonProgress(), s.lessons[l.id] || {});
-      p.quiz = Object.assign({ answers: {}, best: 0, passed: false, attempts: 0 }, (s.lessons[l.id] || {}).quiz || {});
+      const rawLesson = s.lessons[l.id] || {};
+      const p = Object.assign(defaultLessonProgress(), rawLesson);
+      const rawQuiz = rawLesson.quiz || {};
+      p.quiz = Object.assign({ answers: {}, best: 0, passed: false, attempts: 0, submitted: false }, rawQuiz);
       p.quiz.answers = p.quiz.answers && typeof p.quiz.answers === "object" ? p.quiz.answers : {};
+      if (typeof rawQuiz.submitted !== "boolean") p.quiz.submitted = Object.keys(p.quiz.answers).length > 0;
       s.lessons[l.id] = p;
     });
     if (!s.lessons[s.activeLesson]) s.activeLesson = (LESSONS[0] && LESSONS[0].id) || "l0";
@@ -114,6 +131,8 @@
   }
   let state = loadState();
   let aiBusy = false;
+  let aiAbort = null;
+  let quizReviewOnlyWrong = false;
   let saveTimer = null;
 
   function saveState() {
@@ -124,6 +143,7 @@
     return state.lessons[id];
   }
   function lessonById(id) { return LESSONS.find(l => l.id === id) || LESSONS[0]; }
+  function quizPassNeed(l) { return Math.max(1, Math.ceil(l.quiz.length * 0.6)); }
   function currentLesson() { return lessonById(state.activeLesson); }
   function currentProgress() { return getP(state.activeLesson); }
 
@@ -302,9 +322,12 @@
   function updateStatsUI() {
     const xp = $("#xpChip");
     if (!xp) return;
-    xp.textContent = `${state.xp} XP`;
+    xp.innerHTML = `${icon("star")}<span>${state.xp} XP</span>`;
     const st = $("#streakChip");
-    if (st) st.textContent = `连续 ${state.streak.count || 0} 天`;
+    if (st) {
+      st.title = `连续学习 ${state.streak.count || 0} 天`;
+      st.innerHTML = `${icon("flame")}<span>${state.streak.count || 0} 天</span>`;
+    }
     const done = LESSONS.filter(l => getP(l.id).completed).length;
     const pct = LESSONS.length ? Math.round((done / LESSONS.length) * 100) : 0;
     const ring = $("#sideRing");
@@ -314,6 +337,53 @@
     const sx = $("#sideXp"); if (sx) sx.textContent = state.xp;
     const ss = $("#sideStreak"); if (ss) ss.textContent = (state.streak.count || 0) + " 天";
     renderLessonNav();
+    renderProgressIndicators();
+    renderTabStatuses();
+  }
+
+  function tabProgressFor(l, p) {
+    return {
+      lecture: p.read ? 100 : 0,
+      lab: (p.runs > 0 ? 50 : 0) + (p.exercisePassed ? 50 : 0),
+      quiz: l.quiz.length ? Math.round((p.quiz.best / l.quiz.length) * 100) : 0
+    };
+  }
+  function tabStatusHtml(pct, title = "") {
+    const v = Math.max(0, Math.min(100, Math.round(pct)));
+    if (v >= 100) return `<span class="tab-status done" title="${title ? title + " · " : ""}已完成"><svg class="ic" aria-hidden="true"><use href="#i-check-circle"/></svg></span>`;
+    if (v <= 0) return `<span class="tab-status todo" title="${title ? title + " · " : ""}未完成"><svg class="ic" aria-hidden="true"><use href="#i-circle"/></svg></span>`;
+    return `<span class="tab-status ring" style="--p:${v}" title="${title ? title + " · " : ""}完成进度 ${v}%"><i>${v}%</i></span>`;
+  }
+  function renderTabStatuses() {
+    const l = currentLesson();
+    const p = currentProgress();
+    const progress = tabProgressFor(l, p);
+    $$(".tab-btn[data-tab]").forEach(btn => {
+      const id = btn.dataset.tab;
+      if (!(id in progress)) {
+        const stale = btn.querySelector(".tab-status");
+        if (stale) stale.remove();
+        return;
+      }
+      const status = tabStatusHtml(progress[id], id === "quiz" && p.quiz.best ? `最好成绩 ${p.quiz.best}/${l.quiz.length}` : "");
+      const existing = btn.querySelector(".tab-status");
+      if (existing) existing.outerHTML = status;
+      else btn.insertAdjacentHTML("beforeend", status);
+    });
+  }
+
+  function renderProgressIndicators() {
+    const l = currentLesson(), p = currentProgress();
+    const strip = $(".hero-progress-strip");
+    if (strip) {
+      const checks = (ok, text) => `<span class="${ok ? "ok" : ""}">${ok ? "✓" : "○"} ${text}</span>`;
+      strip.innerHTML = `${checks(p.read, "已读")}${checks(p.runs > 0, "已运行")}${checks(p.exercisePassed, "练习")}${checks(p.quiz.passed, "测验")}`;
+    }
+    const list = $("#lessonChecklist");
+    if (list) {
+      const check = (ok, text) => `<div class="check-row"><span style="color:${ok ? "var(--green)" : "var(--faint)"}">${ok ? "✓" : "○"}</span><span>${text}</span></div>`;
+      list.innerHTML = `${check(p.read, "已读讲义")}${check(p.runs > 0, "成功运行一次代码")}${check(p.exercisePassed, "通过课后练习（可选，但推荐）")}${check(p.quiz.passed, `通过测验（${p.quiz.best}/${l.quiz.length}，至少答对 ${quizPassNeed(l)} 题）`)}`;
+    }
   }
 
   function renderLessonNav() {
@@ -367,8 +437,8 @@
         return `<div class="code-block ${isPy ? "python" : ""}">
           <div class="code-head"><span class="lang">${esc(b.lang || "cpp")}</span>
           <div class="code-head-actions">
-            <button class="mini-btn" data-action="copy-code" data-code="${esc(b.code)}">复制</button>
-            <button class="mini-btn" data-action="open-code" data-code="${esc(b.code)}">在实验室运行</button>
+            <button class="mini-btn" data-action="copy-code" data-code="${esc(b.code)}" title="复制代码" aria-label="复制代码">${icon("copy")}</button>
+            <button class="mini-btn" data-action="open-code" data-code="${esc(b.code)}" title="在实验室运行" aria-label="在实验室运行">${icon("play")}</button>
           </div></div>
           <pre>${esc(b.code)}</pre>
         </div>`;
@@ -387,6 +457,17 @@
     const sections = (l.sections || []).map(sec => `<div class="section-block card">
       <h3>${esc(sec.title)}</h3>${blocksHtml(sec.blocks)}
     </div>`).join("");
+    const sheetList = l.cheatsheet || [];
+    const sheet = sheetList.length ? `<div class="card soft cheatsheet">
+        <h3>本课速查卡</h3>
+        ${l.takeaway ? `<p class="cheat-takeaway"><b>一句话记住：</b>${esc(l.takeaway)}</p>` : ""}
+        <div class="cheat-grid">${sheetList.map(c => `<div class="code-block cheat-item"><div class="code-head"><span class="lang">${esc(c.title)}</span><div class="code-head-actions"><button class="mini-btn" data-action="copy-code" data-code="${esc(c.code)}" title="复制代码" aria-label="复制代码">${icon("copy")}</button></div></div><pre>${esc(c.code)}</pre></div>`).join("")}</div>
+      </div>` : "";
+    const selfCheck = l.selfCheck || [];
+    const selfCheckHtml = selfCheck.length ? `<div class="card soft selfcheck">
+        <h3>自测：能答出这 ${selfCheck.length} 题吗？</h3>
+        <ol class="selfcheck-list">${selfCheck.map(item => `<li><div class="selfcheck-q">${esc(item.q)}</div><details class="selfcheck-a"><summary>查看答案</summary><p>${esc(item.a)}</p></details></li>`).join("")}</ol>
+      </div>` : "";
     const check = (ok, text) => `<div class="check-row"><span style="color:${ok ? "var(--green)" : "var(--faint)"}">${ok ? "✓" : "○"}</span><span>${text}</span></div>`;
     return `<div class="card soft">
         <h3>概念示意图</h3><div style="max-width:720px;margin:auto">${l.heroSvg || ""}</div></div><div class="card soft"><h3>本课目标</h3>
@@ -400,19 +481,21 @@
         </table>
       </div>
       ${sections}
+      ${sheet}
+      ${selfCheckHtml}
       <div class="card soft">
         <h3>本课进度</h3>
-        <div style="display:grid;gap:7px;margin-bottom:12px">
+        <div id="lessonChecklist" style="display:grid;gap:7px;margin-bottom:12px">
           ${check(p.read, "已读讲义")}
-          ${check(p.runs > 0 && p.lastRunOk, "成功运行一次代码")}
+          ${check(p.runs > 0, "成功运行一次代码")}
           ${check(p.exercisePassed, "通过课后练习（可选，但推荐）")}
-          ${check(p.quiz.passed, `通过测验（${p.quiz.best}/${l.quiz.length}，至少答对 ${Math.ceil(l.quiz.length * 2 / 3)} 题）`)}
+          ${check(p.quiz.passed, `通过测验（${p.quiz.best}/${l.quiz.length}，至少答对 ${quizPassNeed(l)} 题）`)}
         </div>
         <div class="lesson-actions">
-          <button class="btn ${p.read ? "green" : "primary"}" data-action="mark-read">${p.read ? "✓ 已读讲义" : "标记讲义已读 (+5 XP)"}</button>
-          <button class="btn" data-action="goto-lab">去实验室运行 →</button>
-          <button class="btn" data-action="goto-quiz">去做测验 →</button>
-          ${l.next ? `<button class="btn accent" data-action="next-lesson">下一课 →</button>` : `<button class="btn accent" data-action="open-dashboard">查看学习报告</button>`}
+          <button class="btn ${p.read ? "green" : "primary"}" data-action="mark-read" title="${p.read ? "已读讲义" : "标记讲义已读 (+5 XP)"}">${icon(p.read ? "check" : "book")}${p.read ? "已读" : "标记已读"}</button>
+          <button class="btn" data-action="goto-lab" title="去实验室运行">${icon("terminal")}实验室</button>
+          <button class="btn" data-action="goto-quiz" title="去做测验">${icon("help")}测验</button>
+          ${l.next ? `<button class="btn accent" data-action="next-lesson" title="下一课">下一课${icon("arrow-right")}</button>` : `<button class="btn accent" data-action="open-dashboard" title="查看学习报告">${icon("chart")}报告</button>`}
         </div>
       </div>`;
   }
@@ -437,11 +520,11 @@
         <div class="editor-toolbar">
           <span class="editor-tab">main.cpp</span>
           <span class="spacer"></span>
-          <button class="tool-btn run" data-action="run-offline">离线运行</button>
-          <button class="tool-btn online" data-action="run-online">在线编译运行</button>
-          ${l.lab.onlineCode ? `<button class="tool-btn" data-action="load-online">加载完整版</button>` : ""}
-          <button class="tool-btn" data-action="reset-code">重置</button>
-          <button class="tool-btn" data-action="copy-editor">复制</button>
+          <button class="tool-btn run" data-action="run-offline" title="离线运行">${icon("play")}运行</button>
+          <button class="tool-btn online" data-action="run-online" title="在线编译运行">${icon("globe")}在线</button>
+          ${l.lab.onlineCode ? `<button class="tool-btn" data-action="load-online" title="加载完整版">${icon("sparkles")}完整版</button>` : ""}
+          <button class="tool-btn" data-action="reset-code" title="重置代码" aria-label="重置代码">${icon("rotate")}</button>
+          <button class="tool-btn" data-action="copy-editor" title="复制代码" aria-label="复制代码">${icon("copy")}</button>
         </div>
         <div class="editor-area">
           <pre class="line-numbers" id="${id("lineNumbers")}">1</pre>
@@ -466,13 +549,13 @@
         <div class="hints-box">${hints}</div>
         ${test ? `<div class="notes-tip">自动检查仅覆盖当前样例，不代表所有输入均正确。测试输入 <code>${esc(test.stdin || "（无）")}</code></div>` : ""}
         <div class="exercise-actions">
-          <button class="btn primary small" data-action="check-exercise">检查练习</button>
-          <button class="btn small" data-action="show-solution">显示 / 隐藏答案</button>
-          <button class="btn small" data-action="load-solution">加载参考答案</button>
+          <button class="btn primary small" data-action="check-exercise" title="检查练习">${icon("check")}检查</button>
+          <button class="btn small" data-action="show-solution" title="显示 / 隐藏答案">${icon("eye")}答案</button>
+          <button class="btn small" data-action="load-solution" title="加载参考答案">${icon("download")}参考</button>
         </div>
         <div class="pass-banner ${p.exercisePassed ? "show" : ""}" id="${id("passBanner")}">本次样例检查已通过</div>
         <div class="solution-box" id="${id("solutionBox")}">
-          <div class="code-block"><div class="code-head"><span class="lang">cpp · 参考答案</span><div class="code-head-actions"><button class="mini-btn" data-action="copy-code" data-code="${esc(l.exercise.solution)}">复制</button></div></div><pre>${esc(l.exercise.solution)}</pre></div>
+          <div class="code-block"><div class="code-head"><span class="lang">cpp · 参考答案</span><div class="code-head-actions"><button class="mini-btn" data-action="copy-code" data-code="${esc(l.exercise.solution)}" title="复制代码" aria-label="复制代码">${icon("copy")}</button></div></div><pre>${esc(l.exercise.solution)}</pre></div>
         </div>
       </div>
     </div>`;
@@ -480,57 +563,63 @@
 
   function quizHtml(l, p) {
     const answers = p.quiz.answers || {};
-    const passNeed = Math.ceil(l.quiz.length * 2 / 3);
-    const answered = Object.keys(answers).length;
+    const passNeed = quizPassNeed(l);
+    const total = l.quiz.length;
+    const answered = l.quiz.filter((q, i) => answers[i] !== undefined).length;
+    const allAnswered = answered === total;
+    const submitted = !!p.quiz.submitted;
     const correct = l.quiz.reduce((n, q, i) => n + (answers[i] === q.answer ? 1 : 0), 0);
-    const allAnswered = answered === l.quiz.length;
     const pass = correct >= passNeed;
     let result = "";
-    if (allAnswered) {
+    if (submitted) {
       result = `<div class="quiz-result show ${pass ? "pass" : "fail"}">
         <b>${pass ? "测验通过" : "还差一点"}</b>
-        <span>答对 ${correct} / ${l.quiz.length} 题（通过线 ${passNeed} 题）。${pass ? (l.next ? "可以进入下一课。" : "这是最后一课。") : "建议回到讲义复习错题涉及的知识点，然后点「重做测验」。"}</span>
+        <span>答对 ${correct} / ${total} 题（通过线 ${passNeed} 题）。${pass ? (l.next ? "可以进入下一课。" : "这是最后一课。") : "点击「纠错」查看错题解析，复习后再点「再测」。"}</span>
       </div>`;
     }
     const qs = l.quiz.map((q, i) => {
       const chosen = answers[i];
-      const locked = chosen !== undefined;
       const opts = q.options.map((opt, oi) => {
         let cls = "";
-        if (locked) {
+        if (submitted) {
           if (oi === q.answer) cls = "correct";
           else if (oi === chosen) cls = "wrong";
-          if (oi === chosen) cls += " selected";
         }
-        return `<button class="option ${cls}" data-action="answer" data-q="${i}" data-opt="${oi}" ${locked ? "disabled" : ""}>
+        if (oi === chosen) cls += " selected";
+        return `<button class="option ${cls}" data-action="answer" data-q="${i}" data-opt="${oi}" ${submitted ? "disabled" : ""}>
           <span class="letter">${String.fromCharCode(65 + oi)}</span><span>${esc(opt)}</span>
         </button>`;
       }).join("");
-      const showExplain = locked ? "show" : "";
-      const explain = locked ? `<b>${chosen === q.answer ? "✓ 回答正确" : "✗ 回答错误"}</b> 正确答案是 ${String.fromCharCode(65 + q.answer)}。${esc(q.explain)}` : "";
+      const explain = submitted ? `<b>${chosen === q.answer ? "✓ 回答正确" : "✗ 回答错误"}</b> 正确答案是 ${String.fromCharCode(65 + q.answer)}。${esc(q.explain)}` : "";
       return `<div class="quiz-q">
         <div class="q-title"><span class="q-num">${i + 1}</span>${esc(q.q)}<span class="q-topic">${esc(q.topic)}</span></div>
         <div class="options">${opts}</div>
-        <div class="explain ${showExplain}">${explain}</div>
+        <div class="explain ${submitted ? "show" : ""}">${explain}</div>
       </div>`;
     }).join("");
-    const weak = [...new Set(l.quiz.filter((q, i) => answers[i] !== undefined && answers[i] !== q.answer).map(q => q.topic))];
+    const weak = submitted ? [...new Set(l.quiz.filter((q, i) => answers[i] !== q.answer).map(q => q.topic))] : [];
+    const actions = submitted
+      ? `<button class="btn small" data-action="quiz-result" title="查看测验结果">${icon("chart")}结果</button>
+         <button class="btn small" data-action="quiz-review" title="查看纠错解析">${icon("eye")}纠错</button>
+         <button class="btn small" data-action="reset-quiz" title="再测一次">${icon("rotate")}再测</button>`
+      : `<button class="btn primary small" data-action="submit-quiz" ${allAnswered ? "" : "disabled"} title="${allAnswered ? "交卷并一次性检查结果" : "答完全部题目后才能交卷"}">${icon("check")}交卷检查</button>
+         <button class="btn small" data-action="reset-quiz" title="清空已选答案">${icon("rotate")}清空</button>`;
     return `<div class="quiz-head">
-        <div><h3>本课测验</h3><div class="quiz-score">最好成绩：<b>${p.quiz.best}/${l.quiz.length}</b> · 答对 ${passNeed} 题即可通过 · 已答 ${answered}/${l.quiz.length}</div></div>
-        <button class="btn small" data-action="reset-quiz">↺ 重做测验</button>
+        <div><h3>本课测验</h3><div class="quiz-score">最好成绩：<b>${p.quiz.best}/${total}</b> · 答对 ${passNeed} 题即可通过 · ${submitted ? "已交卷" : `已答 ${answered}/${total}`}</div></div>
+        <div class="quiz-head-actions">${actions}</div>
       </div>
-      ${result}
+      ${submitted ? result : `<div class="quiz-mode-tip">${icon("bulb")}<span>一次性测验：全部选完后统一交卷检查，交卷前可修改，交卷后锁定答案。</span></div>`}
       ${qs}
       <div class="card soft">
         <h3>测验诊断</h3>
-        ${weak.length ? `<div class="notes-tip">还需要巩固的知识点：</div><div class="weak-tags">${weak.map(t => `<span class="weak-tag">${esc(t)}</span>`).join("")}</div>` : `<div class="notes-tip">${allAnswered ? "全部答对。" : "答完所有题目后，这里会显示需要复习的知识点。"}</div>`}
-        <div class="lesson-actions"><button class="btn" data-action="goto-lecture">← 回讲义复习</button>${l.next ? `<button class="btn accent" data-action="next-lesson">下一课 →</button>` : ""}</div>
+        ${submitted ? (weak.length ? `<div class="notes-tip">还需要巩固的知识点：</div><div class="weak-tags">${weak.map(t => `<span class="weak-tag">${esc(t)}</span>`).join("")}</div>` : `<div class="notes-tip">全部答对。</div>`) : `<div class="notes-tip">交卷后这里会显示需要复习的知识点。</div>`}
+        <div class="lesson-actions"><button class="btn" data-action="goto-lecture" title="回讲义复习">${icon("arrow-left")}复习</button>${l.next ? `<button class="btn accent" data-action="next-lesson" title="下一课">下一课${icon("arrow-right")}</button>` : ""}</div>
       </div>`;
   }
 
   function notesHtml(l, p, prefix = "main") {
     const id = n => domId(prefix, n);
-    const wrongTopics = [...new Set(l.quiz.filter((q, i) => p.quiz.answers[i] !== undefined && p.quiz.answers[i] !== q.answer).map(q => q.topic))];
+    const wrongTopics = p.quiz.submitted ? [...new Set(l.quiz.filter((q, i) => p.quiz.answers[i] !== q.answer).map(q => q.topic))] : [];
     return `<div class="card">
       <h3>学习笔记</h3>
       <p class="notes-tip">自动保存在本机浏览器。</p>
@@ -549,7 +638,7 @@
     <div class="card soft">
       <h3>本课薄弱点</h3>
       ${wrongTopics.length ? `<div class="weak-tags">${wrongTopics.map(t => `<span class="weak-tag">${esc(t)}</span>`).join("")}</div>` : `<p class="notes-tip">暂无错题。</p>`}
-      <div class="lesson-actions"><button class="btn" data-action="goto-quiz">去做测验 →</button><button class="btn" data-action="open-dashboard">查看学习报告</button></div>
+      <div class="lesson-actions"><button class="btn" data-action="goto-quiz" title="去做测验">${icon("help")}测验</button><button class="btn" data-action="open-dashboard" title="查看学习报告">${icon("chart")}报告</button></div>
     </div>`;
   }
 
@@ -567,9 +656,10 @@
     const p = currentProgress();
     const art = `<img src="${COURSE_IMAGES[l.id] || HERO_IMG}" alt="${esc(l.title)}课程插图">`;
     const checks = (ok, text) => `<span class="${ok ? "ok" : ""}">${ok ? "✓" : "○"} ${text}</span>`;
+    const tabProgress = tabProgressFor(l, p);
     const tabs = [
-      ["lecture", "讲义"], ["lab", "实验室"], ["quiz", "测验"], ["notes", "笔记"]
-    ].map(([id, label]) => `<button class="tab-btn ${state.tab === id ? "active" : ""}" data-action="tab" data-tab="${id}">${label}${id === "quiz" && p.quiz.best ? `<span class="tab-badge">${p.quiz.best}/${l.quiz.length}</span>` : ""}</button>`).join("");
+      ["lecture", "讲义", "book"], ["lab", "实验", "terminal"], ["quiz", "测验", "help"], ["notes", "笔记", "pencil"]
+    ].map(([id, label, ic]) => `<button class="tab-btn ${state.tab === id ? "active" : ""}" data-action="tab" data-tab="${id}">${icon(ic)}${label}${id in tabProgress ? tabStatusHtml(tabProgress[id], id === "quiz" && p.quiz.best ? `最好成绩 ${p.quiz.best}/${l.quiz.length}` : "") : ""}</button>`).join("");
 
     host.innerHTML = `
       <section class="lesson-hero" style="--accent:${l.accent || "#5b8cff"}">
@@ -582,15 +672,16 @@
           <h2>${esc(l.title)}</h2>
           <p class="sub">${esc(l.subtitle)}</p>
           <div class="hero-meta">
-            <span>${esc(l.duration || "45 分钟")}</span>
+            <span>${esc(l.day || "第 1 天")} · ${esc(l.duration || "45 分钟")}</span>
             <span>${l.sections.length} 个章节</span>
             <span>1 个实验</span>
             <span>${l.quiz.length} 道测验</span>
+            <span>先修：${esc(l.prereq || "无")}</span>
           </div>
           <ul class="hero-objectives">${(l.objectives || []).map(o => `<li>${esc(o)}</li>`).join("")}</ul>
           <div class="hero-progress-strip">
             ${checks(p.read, "已读")}
-            ${checks(p.runs > 0 && p.lastRunOk, "已运行")}
+            ${checks(p.runs > 0, "已运行")}
             ${checks(p.exercisePassed, "练习")}
             ${checks(p.quiz.passed, "测验")}
           </div>
@@ -758,46 +849,117 @@
   }
 
   /* ===================== 测验操作 ===================== */
+  function quizSummary(l, p) {
+    const answers = p.quiz.answers || {};
+    const correct = l.quiz.reduce((n, q, i) => n + (answers[i] === q.answer ? 1 : 0), 0);
+    const pass = correct >= quizPassNeed(l);
+    const wrong = l.quiz.map((q, i) => ({ q, i, chosen: answers[i] })).filter(x => x.chosen !== x.q.answer);
+    return { answers, correct, pass, wrong };
+  }
   function answerQuiz(qi, oi) {
     const l = currentLesson();
     const p = currentProgress();
-    if (p.quiz.answers[qi] !== undefined) return;
+    if (p.quiz.submitted) return;
+    if (!l.quiz[qi] || oi < 0 || oi >= l.quiz[qi].options.length) return;
     p.quiz.answers[qi] = oi;
-    const q = l.quiz[qi];
-    state.totalQuestions++;
-    if (oi === q.answer) {
-      state.totalCorrect++;
-      removeWeak(q.topic);
-    } else {
-      addWeak(q.topic);
+    saveState();
+    renderContent();
+  }
+  function submitQuiz() {
+    const l = currentLesson();
+    const p = currentProgress();
+    if (p.quiz.submitted) return;
+    const total = l.quiz.length;
+    const answered = l.quiz.filter((q, i) => p.quiz.answers[i] !== undefined).length;
+    if (answered < total) {
+      toast(`还有 ${total - answered} 题未作答`, "warn");
+      return;
     }
-    const answered = Object.keys(p.quiz.answers).length;
-    if (answered === l.quiz.length) {
-      const correct = l.quiz.reduce((n, x, i) => n + (p.quiz.answers[i] === x.answer ? 1 : 0), 0);
-      p.quiz.attempts++;
-      if (correct > p.quiz.best) p.quiz.best = correct;
-      const pass = correct >= Math.ceil(l.quiz.length * 2 / 3);
-      if (pass && !p.quiz.passed) {
-        p.quiz.passed = true;
-        awardXp(30, "通过《" + l.title + "》测验");
-        unlock("quiz_pass");
-        checkCompletion(l);
-        toast(`测验通过，答对 ${correct}/${l.quiz.length} 题`, "ok");
-      } else if (!pass) {
-        toast(`答对 ${correct}/${l.quiz.length} 题，再复习一下错题吧`, "warn");
-      } else {
-        toast(`测验通过，答对 ${correct}/${l.quiz.length} 题`, "ok");
-      }
+    const sum = quizSummary(l, p);
+    const wrongTopics = [...new Set(sum.wrong.map(x => x.q.topic))];
+    const correctTopics = [...new Set(l.quiz.filter((q, i) => p.quiz.answers[i] === q.answer).map(q => q.topic))];
+    state.totalQuestions += total;
+    state.totalCorrect += sum.correct;
+    wrongTopics.forEach(addWeak);
+    correctTopics.filter(t => !wrongTopics.includes(t)).forEach(removeWeak);
+    p.quiz.attempts++;
+    if (sum.correct > p.quiz.best) p.quiz.best = sum.correct;
+    p.quiz.submitted = true;
+    const firstPass = sum.pass && !p.quiz.passed;
+    if (firstPass) {
+      p.quiz.passed = true;
+      awardXp(30, "通过《" + l.title + "》测验");
+      unlock("quiz_pass");
+      checkCompletion(l);
     }
     saveState();
     updateStatsUI();
     renderContent();
+    openQuizResultModal(l, p, { firstPass });
+  }
+  function openQuizResultModal(l = currentLesson(), p = currentProgress(), extra = {}) {
+    if (!p.quiz.submitted) return;
+    const total = l.quiz.length;
+    const sum = quizSummary(l, p);
+    const pct = Math.round((sum.correct / total) * 100);
+    const passNeed = quizPassNeed(l);
+    const weak = [...new Set(sum.wrong.map(x => x.q.topic))];
+    const html = `<div class="quiz-result-hero ${sum.pass ? "pass" : "fail"}">
+        <div class="quiz-ring" style="--p:${pct}"><b>${pct}%</b><span>${sum.correct}/${total}</span></div>
+        <div class="quiz-result-copy">
+          <h3>${sum.pass ? "测验通过" : "还差一点"}</h3>
+          <p>答对 ${sum.correct} / ${total} 题，通过线 ${passNeed} 题。${extra.firstPass ? "首次通过，获得 30 XP。" : ""}</p>
+          ${weak.length ? `<div class="weak-tags">${weak.map(t => `<span class="weak-tag">${esc(t)}</span>`).join("")}</div>` : `<p class="quiz-result-perfect">全部答对，没有薄弱知识点。</p>`}
+        </div>
+      </div>
+      ${sum.wrong.length ? `<div class="quiz-result-wrong"><b>错题 ${sum.wrong.length} 道</b><ol>${sum.wrong.map(x => `<li><span>第 ${x.i + 1} 题</span>${esc(x.q.q)}</li>`).join("")}</ol></div>` : ""}
+      <div class="modal-actions">
+        ${sum.wrong.length ? `<button class="btn primary small" data-action="quiz-review">${icon("eye")}查看纠错</button>` : ""}
+        <button class="btn small" data-action="reset-quiz">${icon("rotate")}再测一次</button>
+        <button class="btn small" data-action="close-modal">${icon("x")}关闭</button>
+      </div>`;
+    openModal("测验结果", html);
+  }
+  function openQuizReviewModal() {
+    const l = currentLesson();
+    const p = currentProgress();
+    if (!p.quiz.submitted) return;
+    const sum = quizSummary(l, p);
+    const all = l.quiz.map((q, i) => ({ q, i, chosen: sum.answers[i] }));
+    const items = quizReviewOnlyWrong && sum.wrong.length ? sum.wrong : all;
+    const rows = items.map(({ q, i, chosen }) => {
+      const ok = chosen === q.answer;
+      return `<div class="review-item ${ok ? "ok" : "wrong"}">
+        <div class="review-head"><span class="q-num">${i + 1}</span><b>${esc(q.q)}</b><span class="review-badge">${ok ? "✓ 正确" : "✗ 错误"}</span></div>
+        <div class="review-answers">
+          <span>你的答案：${chosen !== undefined ? `${String.fromCharCode(65 + chosen)}. ${esc(q.options[chosen])}` : "未作答"}</span>
+          <span>正确答案：${String.fromCharCode(65 + q.answer)}. ${esc(q.options[q.answer])}</span>
+        </div>
+        <div class="review-explain">${esc(q.explain)}</div>
+      </div>`;
+    }).join("");
+    const html = `<div class="review-top">
+        <span>答对 ${sum.correct}/${l.quiz.length} · 错题 ${sum.wrong.length} 道</span>
+        <label class="check-row review-filter"><input type="checkbox" id="quizReviewOnlyWrong" ${quizReviewOnlyWrong ? "checked" : ""} ${sum.wrong.length ? "" : "disabled"}> 只看错题</label>
+      </div>
+      <div class="review-list">${rows || `<p class="notes-tip">全部答对，没有错题。</p>`}</div>
+      <div class="modal-actions">
+        <button class="btn small" data-action="quiz-result">${icon("chart")}查看结果</button>
+        <button class="btn primary small" data-action="reset-quiz">${icon("rotate")}再测一次</button>
+        <button class="btn small" data-action="close-modal">${icon("x")}关闭</button>
+      </div>`;
+    openModal("纠错解析", html);
+    const filter = $("#quizReviewOnlyWrong");
+    if (filter) filter.addEventListener("change", () => { quizReviewOnlyWrong = filter.checked; openQuizReviewModal(); });
   }
   function resetQuiz() {
     const l = currentLesson();
     const p = currentProgress();
     p.quiz.answers = {};
+    p.quiz.submitted = false;
+    quizReviewOnlyWrong = false;
     saveState();
+    closeModal();
     renderContent();
     toast("已重置本课测验，可以重新作答", "");
   }
@@ -827,14 +989,24 @@
     const box = $("#aiMessages");
     if (!box) return;
     if (!state.chat || !state.chat.length) state.chat = [{ role: "assistant", content: GREETING }];
+    const assistantAvatar = UI_ICONS["ai-avatar"] ? `<img src="${esc(UI_ICONS["ai-avatar"])}" alt="">` : "助";
+    const assistantAvatarClass = UI_ICONS["ai-avatar"] ? " has-img" : "";
     box.innerHTML = state.chat.map(m => {
       const isUser = m.role === "user";
       return `<div class="msg ${isUser ? "user" : ""}">
-        <div class="msg-avatar">${isUser ? "我" : "助"}</div>
+        <div class="msg-avatar${isUser ? "" : assistantAvatarClass}">${isUser ? "我" : assistantAvatar}</div>
         <div class="bubble">${mdToHtml(m.content)}</div>
       </div>`;
-    }).join("") + (aiBusy ? `<div class="msg"><div class="msg-avatar">助</div><div class="bubble"><span class="typing-text">正在处理…</span></div></div>` : "");
+    }).join("") + (aiBusy ? `<div class="msg"><div class="msg-avatar${assistantAvatarClass}">${assistantAvatar}</div><div class="bubble"><span class="typing-text">正在处理…</span></div></div>` : "");
     box.scrollTop = box.scrollHeight;
+    const send = $("#aiSend");
+    if (send) {
+      send.classList.toggle("stop", aiBusy);
+      send.disabled = false;
+      const label = aiBusy ? "中止当前回答" : "发送";
+      send.title = label;
+      send.setAttribute("aria-label", label);
+    }
   }
 
   function localTutor(question, l, code) {
@@ -882,7 +1054,7 @@
     }
     if (/(测验|quiz|题|考试)/i.test(q)) {
       const topics = [...new Set(l.quiz.map(x => x.topic))];
-      return `本课测验共 ${l.quiz.length} 题，覆盖知识点：${topics.map(t => "`" + t + "`").join("、")}。\n\n通过标准：答对至少 ${Math.ceil(l.quiz.length * 2 / 3)} 题。\n最好成绩：${p.quiz.best}/${l.quiz.length}${p.quiz.passed ? "（已通过 ✓）" : "（未通过）"}\n\n建议先读完讲义、跑通实验，再去做测验；答错会自动记录薄弱知识点到学习报告里。`;
+      return `本课测验共 ${l.quiz.length} 题，覆盖知识点：${topics.map(t => "`" + t + "`").join("、")}。\n\n通过标准：答对至少 ${quizPassNeed(l)} 题。\n最好成绩：${p.quiz.best}/${l.quiz.length}${p.quiz.passed ? "（已通过 ✓）" : "（未通过）"}\n\n建议先读完讲义、跑通实验，再去做测验；一次性全部答完后交卷，交卷后会自动记录薄弱知识点到学习报告里。`;
     }
 
     const concepts = [
@@ -918,22 +1090,55 @@
       "\n\n可以这样问：\n- 「解释当前代码」\n- 「给我一点提示」\n- 「这段代码为什么报错」\n- 「我该学什么？」\n\n默认使用本地规则问答；在设置中配置在线接口后，会优先请求在线模型。";
   }
 
-  async function callOnlineAI(question, l, code, cfg = state.settings.ai) {
-    let url = String(cfg.baseUrl || "").trim();
-    if (!url) throw new Error("未配置 Base URL");
-    if (!/\/chat\/completions\/?$/.test(url)) url = url.replace(/\/+$/, "") + "/chat/completions";
-    const ctrl = new AbortController();
+  function normalizeAiBaseUrl(raw) {
+    let value = String(raw || "").trim();
+    if (!value) throw new Error("未配置 Base URL");
+    if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(value)) value = "https://" + value;
+    let parsed;
+    try { parsed = new URL(value); } catch (e) { throw new Error("Base URL 不是有效地址"); }
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") throw new Error("Base URL 只支持 http:// 或 https://");
+    parsed.hash = "";
+    parsed.search = "";
+    parsed.pathname = parsed.pathname.replace(/\/+$/, "").replace(/\/(chat\/completions|models)$/i, "").replace(/\/+$/, "");
+    return parsed.toString().replace(/\/+$/, "");
+  }
+
+  function describeAiNetworkError(error, timeoutMs) {
+    const message = String((error && error.message) || error || "");
+    if ((error && error.name === "AbortError") || /aborted|timeout/i.test(message)) {
+      return `请求超时（${Math.round(timeoutMs / 1000)} 秒无响应）：请检查网络或 Base URL`;
+    }
+    if (/Failed to fetch|NetworkError|Load failed|fetch failed/i.test(message)) {
+      return "无法连接服务（Failed to fetch）：请检查网络/代理和 Base URL，并确认该服务允许浏览器跨域（CORS）。api.openai.com 在部分网络不可用，可改用可访问的 OpenAI 兼容服务（如 DeepSeek: https://api.deepseek.com，SiliconFlow: https://api.siliconflow.cn/v1）。";
+    }
+    return message || "未知错误";
+  }
+
+  async function callOnlineAI(question, l, code, cfg = state.settings.ai, externalCtrl = null) {
+    const url = normalizeAiBaseUrl(cfg.baseUrl) + "/chat/completions";
+    const ctrl = externalCtrl || new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 30000);
     try {
       const sys = `你是“助教”，一个耐心、简洁的中文 C++ 助教。当前课程：《${l.num} ${l.title}》。课程目标：${(l.objectives || []).join("；")}。\n当前编辑器代码：\n${code}\n\n请用中文回答，先给结论再给步骤；代码用 Markdown 代码块；不要编造不存在的 API。`;
       const history = (state.chat || []).slice(-8).map(m => ({ role: m.role === "user" ? "user" : "assistant", content: String(m.content || "").slice(0, 2000) }));
       const headers = { "Content-Type": "application/json" };
       if (cfg.apiKey) headers.Authorization = "Bearer " + cfg.apiKey;
-      const r = await fetch(url, {
-        method: "POST", headers, signal: ctrl.signal,
-        body: JSON.stringify({ model: cfg.model || "gpt-4o-mini", temperature: 0.4, messages: [{ role: "system", content: sys }, ...history, { role: "user", content: question }] })
-      });
-      const text = await r.text();
+      let r, text;
+      try {
+        r = await fetch(url, {
+          method: "POST", headers, signal: ctrl.signal,
+          body: JSON.stringify({ model: cfg.model || "gpt-4o-mini", temperature: 0.4, messages: [{ role: "system", content: sys }, ...history, { role: "user", content: question }] })
+        });
+        text = await r.text();
+      } catch (e) {
+        if (ctrl.userAborted) {
+          const err = new Error("已中止本次回答");
+          err.name = "AbortError";
+          err.userAborted = true;
+          throw err;
+        }
+        throw new Error(describeAiNetworkError(e, 30000));
+      }
       let j;
       try { j = JSON.parse(text); } catch (e) { throw new Error("返回非 JSON（HTTP " + r.status + "）"); }
       if (!r.ok) throw new Error((j.error && (j.error.message || j.error)) || ("HTTP " + r.status));
@@ -954,33 +1159,49 @@
     if (state.chat.length > 60) state.chat = state.chat.slice(-60);
     saveState();
     unlock("ai_chat");
-    renderAIMessages();
     aiBusy = true;
     renderAIMessages();
     const l = currentLesson();
     const p = currentProgress();
     const ed = activeEditor();
     const code = (ed && ed.value) || p.code || l.lab.starter || "";
-    let reply;
+    let reply = null;
+    let aborted = false;
     try {
       if (state.settings.ai.enabled && state.settings.ai.baseUrl) {
+        const ctrl = new AbortController();
+        ctrl.userAborted = false;
+        aiAbort = ctrl;
         try {
-          const ans = await callOnlineAI(q, l, code);
+          const ans = await callOnlineAI(q, l, code, state.settings.ai, ctrl);
           reply = { content: ans };
         } catch (e) {
-          reply = { content: `在线模型调用失败：${e.message}\n\n已改用离线问答：\n\n` + localTutor(q, l, code) };
+          if (e && e.userAborted) aborted = true;
+          else reply = { content: `在线模型调用失败：${e.message}\n\n已改用离线问答：\n\n` + localTutor(q, l, code) };
         }
       } else {
         reply = { content: localTutor(q, l, code) };
       }
     } catch (e) {
       reply = { content: "助教出了点小问题：" + (e && e.message ? e.message : e) };
+    } finally {
+      aiAbort = null;
+      aiBusy = false;
     }
-    state.chat.push({ role: "assistant", content: reply.content });
-    if (state.chat.length > 60) state.chat = state.chat.slice(-60);
-    aiBusy = false;
+    if (aborted) {
+      toast("已中止本次回答", "warn");
+    } else if (reply) {
+      state.chat.push({ role: "assistant", content: reply.content });
+      if (state.chat.length > 60) state.chat = state.chat.slice(-60);
+    }
     saveState();
     renderAIMessages();
+  }
+
+  function abortAI() {
+    if (!aiAbort) return;
+    aiAbort.userAborted = true;
+    aiAbort.abort();
   }
 
   /* ===================== 主题 / 侧栏 / 弹窗 ===================== */
@@ -1085,7 +1306,7 @@
   function openModal(title, html) {
     const bd = $("#modalBackdrop");
     if (!bd) return;
-    bd.innerHTML = `<div class="modal"><div class="modal-head"><h2>${esc(title)}</h2><button class="icon-btn" data-action="close-modal">✕</button></div><div class="modal-body">${html}</div></div>`;
+    bd.innerHTML = `<div class="modal"><div class="modal-head"><h2>${esc(title)}</h2><button class="icon-btn" data-action="close-modal" title="关闭" aria-label="关闭">${icon("x")}</button></div><div class="modal-body">${html}</div></div>`;
     bd.classList.add("open");
   }
   function closeModal() {
@@ -1096,17 +1317,33 @@
     const done = LESSONS.filter(l => getP(l.id).completed).length;
     const totalSec = LESSONS.reduce((n, l) => n + (getP(l.id).timeSpent || 0), 0);
     const minutes = Math.round(totalSec / 60);
+    const nextL = LESSONS.find(l => !getP(l.id).completed) || null;
     const rows = LESSONS.map(l => {
       const p = getP(l.id), pct = calcLessonPct(l);
       return `<div class="progress-row">
         <span class="name">${esc(l.num)} ${esc(l.title)}</span>
         <span class="bar"><i style="width:${pct}%"></i></span>
         <span class="pct">${pct}%</span>
-        <button class="btn small" data-action="goto-lesson" data-lesson="${esc(l.id)}">学习</button>
+        <button class="btn small" data-action="goto-lesson" data-lesson="${esc(l.id)}" title="学习本课">${icon("play")}学习</button>
       </div>`;
     }).join("");
-    const ach = ACHIEVEMENTS.map(a => `<div class="ach ${state.achievements.includes(a.id) ? "unlocked" : ""}"><span class="ach-icon">${a.icon}</span><div><b>${esc(a.name)}</b><span>${esc(a.desc)}</span></div></div>`).join("");
+    const ach = ACHIEVEMENTS.map(a => {
+      const hasIcon = Boolean(UI_ICONS[a.id]);
+      const achIcon = hasIcon ? `<img src="${esc(UI_ICONS[a.id])}" alt="">` : a.icon;
+      return `<div class="ach ${state.achievements.includes(a.id) ? "unlocked" : ""}"><span class="ach-icon${hasIcon ? " has-img" : ""}">${achIcon}</span><div><b>${esc(a.name)}</b><span>${esc(a.desc)}</span></div></div>`;
+    }).join("");
     const weak = state.weakTopics || [];
+    const dayGroups = [];
+    for (const l of LESSONS) {
+      const day = l.day || "其他";
+      let g = dayGroups.find(x => x.day === day);
+      if (!g) { g = { day, items: [] }; dayGroups.push(g); }
+      g.items.push(l);
+    }
+    const roadmap = `<div class="roadmap">${dayGroups.map(g => `<div class="roadmap-day"><span class="roadmap-label">${esc(g.day)}</span><div class="roadmap-items">${g.items.map(l => {
+      const p = getP(l.id);
+      return `<button class="roadmap-item ${p.completed ? "done" : ""} ${l.id === state.activeLesson ? "current" : ""}" data-action="goto-lesson" data-lesson="${esc(l.id)}"><b>${esc(l.num)}</b><span>${esc(l.title)}</span>${p.completed ? "<i>✓</i>" : ""}</button>`;
+    }).join("")}</div></div>`).join("")}</div><p class="roadmap-note">路线参考 changkun/modern-cpp-tutorial、AnthonyCalandra/modern-cpp-features 与 TheAlgorithms/C-Plus-Plus 的知识组织，正文与例题为原创。</p>`;
     const html = `<div class="dash-hero">${HERO_IMG ? `<img src="${HERO_IMG}" alt="学习工作台">` : ""}<div class="dash-hero-copy"><h3>学习报告</h3><p>课程进度、测验记录与学习时长</p></div></div>
       <div class="stat-grid">
         <div class="stat-card xp"><b>${state.xp}</b><span>累计 XP</span></div>
@@ -1114,13 +1351,15 @@
         <div class="stat-card done"><b>${done}/${LESSONS.length}</b><span>完成课程</span></div>
         <div class="stat-card time"><b>${minutes} 分钟</b><span>学习时长</span></div>
       </div>
+      ${nextL ? `<div class="dash-next"><div><b>下一步：${esc(nextL.num)} ${esc(nextL.title)}</b><span>${esc(nextL.subtitle)}</span></div><button class="btn accent small" data-action="goto-lesson" data-lesson="${esc(nextL.id)}" title="继续学习">继续学习${icon("arrow-right")}</button></div>` : ""}
       <div class="dash-section"><h4>课程进度</h4><div class="progress-list">${rows}</div></div>
+      <div class="dash-section"><h4>学习路线 · 5 天安排</h4>${roadmap}</div>
       <div class="dash-section"><h4>复习建议</h4><div class="recommend-box"><b>建议：</b>${esc(recommend())}${weak.length ? `<div class="weak-tags">${weak.map(t => `<span class="weak-tag">${esc(t)}</span>`).join("")}</div>` : ""}</div></div>
       <div class="dash-section"><h4>成就徽章（${state.achievements.length}/${ACHIEVEMENTS.length}）</h4><div class="ach-grid">${ach}</div></div>
       <div class="modal-actions">
-        <button class="btn small" data-action="export-json">导出学习记录</button>
-        <button class="btn small" data-action="open-settings">设置</button>
-        <button class="btn small" data-action="close-modal">关闭</button>
+        <button class="btn small" data-action="export-json" title="导出学习记录">${icon("download")}导出</button>
+        <button class="btn small" data-action="open-settings" title="设置">${icon("sliders")}设置</button>
+        <button class="btn small" data-action="close-modal" title="关闭">${icon("x")}关闭</button>
       </div>`;
     openModal("学习报告", html);
   }
@@ -1137,9 +1376,10 @@
       <h3>模型</h3>
       <div class="form-row"><label class="check-row"><input type="checkbox" id="setAiEnabled" ${cfg.enabled ? "checked" : ""}> 启用在线模型</label></div>
       <div class="form-row"><label>接口地址（Base URL）</label><input type="url" id="setBaseUrl" placeholder="https://api.openai.com/v1" value="${esc(cfg.baseUrl || "")}"></div>
+      <div class="status-line">填 OpenAI 兼容接口的根地址（通常以 /v1 结尾）；需当前网络可访问且服务允许浏览器跨域（CORS）。api.openai.com 在部分网络会 Failed to fetch，可改用 DeepSeek（https://api.deepseek.com）或 SiliconFlow（https://api.siliconflow.cn/v1）等服务。</div>
       <div class="form-row"><label>密钥（API Key）</label><input type="password" id="setApiKey" placeholder="sk-..." value="${esc(cfg.apiKey || "")}"></div>
       <div class="form-row"><label>模型</label>
-        <div class="inline-field"><input type="text" id="setModel" list="modelOptions" placeholder="gpt-4o-mini" value="${esc(cfg.model || "gpt-4o-mini")}"><button class="btn small" type="button" id="fetchModelsBtn">获取模型列表</button></div>
+        <div class="inline-field"><input type="text" id="setModel" list="modelOptions" placeholder="gpt-4o-mini" value="${esc(cfg.model || "gpt-4o-mini")}"><button class="btn small" type="button" id="fetchModelsBtn" title="获取模型列表">${icon("rotate")}获取列表</button></div>
         <datalist id="modelOptions"></datalist>
         <select id="modelSelect" hidden></select>
         <div id="modelFetchStatus" class="status-line"></div>
@@ -1147,9 +1387,9 @@
     </div>
     <div id="aiTestResult" class="status-line"></div>
     <div class="modal-actions">
-      <button class="btn small" data-action="test-ai">测试连接</button>
-      <button class="btn primary small" data-action="save-settings">保存</button>
-      <button class="btn small" data-action="close-modal">取消</button>
+      <button class="btn small" data-action="test-ai" title="测试连接">${icon("link")}测试</button>
+      <button class="btn primary small" data-action="save-settings" title="保存">${icon("check")}保存</button>
+      <button class="btn small" data-action="close-modal" title="取消">${icon("x")}取消</button>
     </div>`;
     openModal("设置", html);
     const fetchBtn = $("#fetchModelsBtn");
@@ -1177,16 +1417,27 @@
     const baseUrl = ($("#setBaseUrl") && $("#setBaseUrl").value.trim()) || "";
     const apiKey = ($("#setApiKey") && $("#setApiKey").value.trim()) || "";
     if (!baseUrl) { if (box) box.textContent = "请填写 Base URL"; return; }
-    let url = baseUrl.replace(/\/+$/, "").replace(/\/chat\/completions$/, "");
-    url += "/models";
+    let url;
+    try { url = normalizeAiBaseUrl(baseUrl) + "/models"; }
+    catch (e) { if (box) box.textContent = "获取失败：" + e.message; return; }
     if (box) box.textContent = "正在获取…";
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 15000);
     try {
       const headers = { "Accept": "application/json" };
       if (apiKey) headers.Authorization = "Bearer " + apiKey;
-      const r = await fetch(url, { headers });
-      const text = await r.text();
+      let r, text;
+      try {
+        r = await fetch(url, { headers, signal: ctrl.signal });
+        text = await r.text();
+      } catch (e) {
+        throw new Error(describeAiNetworkError(e, 15000));
+      }
       let j;
-      try { j = JSON.parse(text); } catch (e) { throw new Error("HTTP " + r.status); }
+      try { j = JSON.parse(text); } catch (e) {
+        if (r.status === 404) throw new Error("该服务没有 /models 接口（HTTP 404），请手动填写模型名");
+        throw new Error("HTTP " + r.status);
+      }
       if (!r.ok) throw new Error((j.error && (j.error.message || j.error)) || ("HTTP " + r.status));
       const list = Array.isArray(j.data) ? j.data.map(x => x.id).filter(Boolean) : (Array.isArray(j.models) ? j.models.map(x => typeof x === "string" ? x : x.id || x.name).filter(Boolean) : []);
       const dl = $("#modelOptions"), sel = $("#modelSelect");
@@ -1200,6 +1451,8 @@
       if (inp && !inp.value && list.length) inp.value = list[0];
     } catch (e) {
       if (box) box.textContent = "获取失败：" + (e && e.message ? e.message : e);
+    } finally {
+      clearTimeout(timer);
     }
   }
   async function testOnlineAI() {
@@ -1362,6 +1615,9 @@
       return;
     }
     if (action === "answer") { answerQuiz(Number(btn.dataset.q), Number(btn.dataset.opt)); return; }
+    if (action === "submit-quiz") { submitQuiz(); return; }
+    if (action === "quiz-result") { openQuizResultModal(); return; }
+    if (action === "quiz-review") { openQuizReviewModal(); return; }
     if (action === "reset-quiz") { resetQuiz(); return; }
     if (action === "open-dashboard") { openDashboard(); return; }
     if (action === "open-settings") { openSettings(); return; }
@@ -1499,10 +1755,16 @@
       else if (action === "export-json") exportProgress();
       else if (action === "open-settings") { closeModal(); openSettings(); }
       else if (action === "goto-lesson") handleContentClick(e);
+      else if (action === "quiz-review") openQuizReviewModal();
+      else if (action === "quiz-result") openQuizResultModal();
+      else if (action === "reset-quiz") resetQuiz();
     });
 
     const aiSend = $("#aiSend");
-    if (aiSend) aiSend.addEventListener("click", () => { const i = $("#aiInput"); if (i) sendAI(i.value); });
+    if (aiSend) aiSend.addEventListener("click", () => {
+      if (aiBusy) { abortAI(); return; }
+      const i = $("#aiInput"); if (i) sendAI(i.value);
+    });
     const aiInput = $("#aiInput");
     if (aiInput) {
       aiInput.addEventListener("keydown", e => {
@@ -1524,6 +1786,7 @@
 
   function init() {
     applyLayoutState();
+    applyUiIcons();
     touchStreak();
     if (!state.achievements.includes("first_day")) unlock("first_day");
     if (!state.chat || !state.chat.length) state.chat = [{ role: "assistant", content: GREETING }];

@@ -163,7 +163,7 @@ window.LESSONS = [
         "blocks": [
           {
             "type": "p",
-            "html": "以下版本使用输入流状态检查，能拒绝非数字和缺失输入，请用真实 C++17 编译器运行。离线实验版只接收数量齐全的合法数字，仍检查数值范围；JSCPP 不支持这里的流状态判断。"
+            "html": "以下版本使用输入流状态检查，能拒绝非数字和缺失输入。内置 JSCPP 已支持 `!(cin >> x)` 流状态判断，可直接离线运行；也可点「在线编译运行」用真实 C++17 编译器验证。"
           },
           {
             "type": "code",
@@ -175,7 +175,7 @@ window.LESSONS = [
     ],
     "lab": {
       "title": "实验 00：年龄计算器",
-      "desc": "读入你的年龄，输出明年你几岁。先点「离线运行」看看效果，再试着修改代码。 离线版请输入数量齐全的数字；非数字/缺失输入检查见讲义的完整 C++17 示例。",
+      "desc": "读入你的年龄，输出明年你几岁。先点「离线运行」看看效果，再试着修改代码。 离线版也支持 `!(cin >> x)` 输入检查，可直接运行；完整 C++17 示例仍可在线编译运行。",
       "starter": "#include <iostream>\nusing namespace std;\n\nint main() {\n    int age = 0;\n    cout << \"你的年龄: \";\n    cin >> age;\n    if (age < 0 || age > 150) {\n        cout << \"输入错误\" << endl;\n        return 1;\n    }\n    cout << \"Hello, C++!\" << endl;\n    cout << \"明年你 \" << age + 1 << \" 岁。\" << endl;\n    return 0;\n}",
       "stdin": "17\n",
       "expected": "你的年龄: Hello, C++!\n明年你 18 岁。",
@@ -235,6 +235,56 @@ window.LESSONS = [
         "answer": 2,
         "explain": "C++ 用分号 ; 结束一条语句；代码块用花括号 { } 包围。",
         "topic": "基本语法"
+      },
+      {
+        "q": "下面哪条语句会在屏幕上输出 Hello 并换行？",
+        "options": [
+          "cout << \"Hello\" << endl;",
+          "cin >> \"Hello\";",
+          "print(\"Hello\")",
+          "cout >> \"Hello\";"
+        ],
+        "answer": 0,
+        "explain": "cout 配合 << 输出；endl 换行并刷新缓冲区。cin >> 是输入，>> 方向不能写反。",
+        "topic": "输入输出"
+      },
+      {
+        "q": "关于 main 函数，下列说法正确的是？",
+        "options": [
+          "每个 C++ 程序可以有多个 main 函数",
+          "程序从 main 函数开始执行",
+          "main 函数必须写在文件最前面",
+          "main 函数不能有返回值"
+        ],
+        "answer": 1,
+        "explain": "main 是程序入口，整个程序只能有一个；它可以写在任意位置，通常返回 int，return 0 表示正常结束。",
+        "topic": "程序入口"
+      }
+    ],
+    "takeaway": "C++ 先把源码编译链接成可执行文件再运行；程序从 main 开始，语句以分号结尾，变量必须先声明类型。",
+    "prereq": "无",
+    "day": "第 1 天",
+    "selfCheck": [
+      { "q": "C++ 程序从源码到运行要经过哪几步？", "a": "预处理 → 编译 → 链接，生成可执行文件，再由操作系统加载运行。" },
+      { "q": "main 函数的作用是什么？", "a": "程序入口，操作系统从 main 开始执行；return 0 表示程序正常结束。" },
+      { "q": "endl 和 '\\n' 有什么区别？", "a": "两者都会换行；endl 还会刷新输出缓冲区，'\\n' 更快。" }
+    ],
+    "cheatsheet": [
+      {
+        "title": "编译并运行（终端）",
+        "code": "g++ -std=c++17 -Wall -Wextra main.cpp -o main\n./main"
+      },
+      {
+        "title": "最小程序骨架",
+        "code": "#include <iostream>\nusing namespace std;\n\nint main() {\n    int age = 17;\n    cout << \"Hello, C++!\" << endl;\n    cout << \"明年你 \" << age + 1 << \" 岁。\" << endl;\n    return 0;\n}"
+      },
+      {
+        "title": "输入与输出",
+        "code": "int age;\ncin >> age;              // 从标准输入读一个整数\ncout << age << '\\n';    // 输出并换行，'\\n' 比 endl 更快"
+      },
+      {
+        "title": "四种基本类型",
+        "code": "int count = 3;        // 整数\ndouble price = 12.5;  // 小数\nchar grade = 'A';     // 单个字符（单引号）\nbool pass = true;     // true / false"
       }
     ],
     "next": "l1"
@@ -386,7 +436,7 @@ window.LESSONS = [
         "blocks": [
           {
             "type": "p",
-            "html": "以下版本使用输入流状态检查，能拒绝非数字和缺失输入，请用真实 C++17 编译器运行。离线实验版只接收数量齐全的合法数字，仍检查数值范围；JSCPP 不支持这里的流状态判断。"
+            "html": "以下版本使用输入流状态检查，能拒绝非数字和缺失输入。内置 JSCPP 已支持 `!(cin >> x)` 流状态判断，可直接离线运行；也可点「在线编译运行」用真实 C++17 编译器验证。"
           },
           {
             "type": "code",
@@ -398,7 +448,7 @@ window.LESSONS = [
     ],
     "lab": {
       "title": "实验 01：零钱分摊器",
-      "desc": "输入总价和人数，输出每人应付多少元、还剩多少元，以及精确到小数的平均值。观察整数除法和浮点除法的区别。 离线版请输入数量齐全的数字；非数字/缺失输入检查见讲义的完整 C++17 示例。",
+      "desc": "输入总价和人数，输出每人应付多少元、还剩多少元，以及精确到小数的平均值。观察整数除法和浮点除法的区别。 离线版也支持 `!(cin >> x)` 输入检查，可直接运行；完整 C++17 示例仍可在线编译运行。",
       "starter": "#include <iostream>\n#include <iomanip>\nusing namespace std;\n\nint main() {\n    int total, people;\n    cout << \"总价和人数: \";\n    cin >> total >> people;\n    if (total < 0 || total > 1000000 || people <= 0 || people > 10000) {\n        cout << \"输入错误\" << endl;\n        return 1;\n    }\n    int each = total / people;\n    int left = total % people;\n    cout << \"每人 \" << each << \" 元，还剩 \" << left << \" 元\" << endl;\n    cout << \"精确值: \" << fixed << setprecision(4) << total * 1.0 / people << endl;\n    return 0;\n}",
       "stdin": "100 3\n",
       "expected": "总价和人数: 每人 33 元，还剩 1 元\n精确值: 33.3333",
@@ -459,6 +509,60 @@ window.LESSONS = [
         "answer": 1,
         "explain": "先算右边的 5 / 2，得到 int 2，再转换成 double 2.0 存进 x。想要 2.5 应写 5 * 1.0 / 2 或 (double)5 / 2。",
         "topic": "类型转换"
+      },
+      {
+        "q": "下面哪一行会让 x 得到 2.5？",
+        "options": [
+          "double x = 5 / 2;",
+          "double x = 5.0 / 2;",
+          "int x = 5.0 / 2;",
+          "double x = (int)5 / 2;"
+        ],
+        "answer": 1,
+        "explain": "5 / 2 先做整数除法得 2；写成 5.0 / 2 或 static_cast<double>(5) / 2 才会得到 2.5。",
+        "topic": "类型转换"
+      },
+      {
+        "q": "下面哪一行会编译报错？",
+        "options": [
+          "const int N = 10; N = 20;",
+          "int a = 1; a = 2;",
+          "double d = 3;",
+          "const double PI = 3.14;"
+        ],
+        "answer": 0,
+        "explain": "const 变量初始化后不能再赋值，N = 20 会报只读错误；其余三行都合法。",
+        "topic": "const"
+      }
+    ],
+    "takeaway": "整数相除结果仍是整数，取模只看余数；混用类型前先想清楚转换规则，const 让不该改的值改不了。",
+    "prereq": "第 00 课",
+    "day": "第 1 天",
+    "selfCheck": [
+      { "q": "7 / 2 和 7 % 2 分别等于多少？", "a": "3 和 1：整数除法截断小数，取模得到余数。" },
+      { "q": "为什么 double x = 5 / 2; 得到 2.0？", "a": "先做整数除法 5 / 2 = 2，再转成 double；要写 5.0 / 2 或 static_cast<double>(5) / 2。" },
+      { "q": "const 变量和普通变量有什么区别？", "a": "const 必须初始化，之后不能修改，编译器会直接报错。" }
+    ],
+    "cheatsheet": [
+      {
+        "title": "整数除法与取模",
+        "code": "int a = 7 / 2;    // 3，小数部分被截断\nint b = 7 % 2;    // 1，余数\nint c = -7 / 2;   // -2，向零截断\nint d = -7 % 2;   // -1，余数符号跟被除数"
+      },
+      {
+        "title": "想要小数结果",
+        "code": "double x = 5 / 2;                      // 2.0，先做了整数除法\ndouble y = 5.0 / 2;                    // 2.5\ndouble z = static_cast<double>(5) / 2; // 2.5，显式转换"
+      },
+      {
+        "title": "const 常量",
+        "code": "const double PI = 3.14159;\nconst int MAX_SCORE = 100;\n// PI = 3;  // 编译错误：const 变量不能重新赋值"
+      },
+      {
+        "title": "读取输入并检查",
+        "code": "int n;\nif (!(cin >> n)) {   // 读取失败（非数字或输入结束）\n    cout << \"输入错误\" << endl;\n    return 1;\n}"
+      },
+      {
+        "title": "溢出与范围",
+        "code": "// int 通常 32 位，约 ±21 亿；有符号溢出是未定义行为\n// 转换不会自动检查范围：static_cast<int>(3.9) == 3\n// 做除法、取模前先排除除数为 0"
       }
     ],
     "next": "l2"
@@ -607,7 +711,7 @@ window.LESSONS = [
         "blocks": [
           {
             "type": "p",
-            "html": "以下版本使用输入流状态检查，能拒绝非数字和缺失输入，请用真实 C++17 编译器运行。离线实验版只接收数量齐全的合法数字，仍检查数值范围；JSCPP 不支持这里的流状态判断。"
+            "html": "以下版本使用输入流状态检查，能拒绝非数字和缺失输入。内置 JSCPP 已支持 `!(cin >> x)` 流状态判断，可直接离线运行；也可点「在线编译运行」用真实 C++17 编译器验证。"
           },
           {
             "type": "code",
@@ -619,7 +723,7 @@ window.LESSONS = [
     ],
     "lab": {
       "title": "实验 02：成绩等级判断器",
-      "desc": "输入 0~100 的分数，输出 A/B/C/D 等级。试着输入 90、89、60、59 这些边界值检查你的条件。 离线版请输入数量齐全的数字；非数字/缺失输入检查见讲义的完整 C++17 示例。",
+      "desc": "输入 0~100 的分数，输出 A/B/C/D 等级。试着输入 90、89、60、59 这些边界值检查你的条件。 离线版也支持 `!(cin >> x)` 输入检查，可直接运行；完整 C++17 示例仍可在线编译运行。",
       "starter": "#include <iostream>\nusing namespace std;\n\nint main() {\n    int score = 0;\n    cout << \"请输入分数: \";\n    cin >> score;\n    if (score < 0 || score > 100) {\n        cout << \"输入错误\" << endl;\n        return 1;\n    }\n    if (score >= 90) {\n        cout << \"A\" << endl;\n    } else if (score >= 80) {\n        cout << \"B\" << endl;\n    } else if (score >= 60) {\n        cout << \"C\" << endl;\n    } else {\n        cout << \"D\" << endl;\n    }\n    return 0;\n}",
       "stdin": "85\n",
       "expected": "请输入分数: B",
@@ -679,6 +783,60 @@ window.LESSONS = [
         "answer": 1,
         "explain": "C++ 不能链式比较，要用逻辑与 && 连接两个条件。",
         "topic": "条件表达式"
+      },
+      {
+        "q": "下面哪个循环会输出 1 2 3 4 5？",
+        "options": [
+          "for (int i = 0; i < 5; ++i) cout << i << ' ';",
+          "for (int i = 1; i <= 5; ++i) cout << i << ' ';",
+          "for (int i = 1; i < 5; ++i) cout << i << ' ';",
+          "while (int i = 1; i <= 5; ++i) cout << i << ' ';"
+        ],
+        "answer": 1,
+        "explain": "从 1 开始、条件 i <= 5 才能包含 5；写成 i < 5 只到 4，从 0 开始则从 0 输出。",
+        "topic": "循环控制"
+      },
+      {
+        "q": "if (x = 5) 和 if (x == 5) 有什么区别？",
+        "options": [
+          "完全一样",
+          "= 是赋值，x = 5 的结果恒为真，容易误用",
+          "== 是赋值，= 是比较",
+          "= 不能出现在 if 的条件里"
+        ],
+        "answer": 1,
+        "explain": "单个 = 是赋值，表达式的值是 5（非 0 即真）；判断相等必须用 ==。",
+        "topic": "常见坑"
+      }
+    ],
+    "takeaway": "if/else 负责分支，for/while 负责重复；条件写全边界，循环想清不变量，break/continue 别滥用。",
+    "prereq": "第 01 课",
+    "day": "第 2 天",
+    "selfCheck": [
+      { "q": "为什么 0 <= score <= 100 不能表示范围判断？", "a": "C++ 会先算 0 <= score 得到 bool，再和 100 比较，结果恒为真；要写 score >= 0 && score <= 100。" },
+      { "q": "switch 的 case 末尾忘写 break 会怎样？", "a": "会继续执行后面的 case（fall-through），直到遇到 break 或 switch 结束。" },
+      { "q": "for 循环的三段分别什么时候执行？", "a": "初始化只执行一次；条件每轮判断；步进每轮结束后执行。" }
+    ],
+    "cheatsheet": [
+      {
+        "title": "if / else if / else",
+        "code": "if (score >= 90) {\n    cout << \"A\";\n} else if (score >= 80) {\n    cout << \"B\";\n} else {\n    cout << \"C\";\n}"
+      },
+      {
+        "title": "范围判断要写两个条件",
+        "code": "// 错误：0 <= score <= 100 会先算 0 <= score 得到 0/1\nif (score >= 0 && score <= 100) { /* 合法 */ }"
+      },
+      {
+        "title": "switch 与 break",
+        "code": "switch (choice) {\n    case 1: cout << \"开始\"; break;\n    case 2: cout << \"设置\"; break;\n    default: cout << \"未知\"; break;   // 忘了 break 会继续执行下一个 case\n}"
+      },
+      {
+        "title": "for / while",
+        "code": "for (int i = 1; i <= 5; ++i) { cout << i << ' '; }\n\nint n = 5;\nwhile (n > 0) { cout << n--; }"
+      },
+      {
+        "title": "break 与 continue",
+        "code": "for (int i = 1; i <= 10; ++i) {\n    if (i % 2 == 0) continue;  // 跳过本轮\n    if (i > 7) break;          // 结束整个循环\n    cout << i << ' ';          // 输出 1 3 5 7\n}"
       }
     ],
     "next": "l3"
@@ -823,7 +981,7 @@ window.LESSONS = [
         "blocks": [
           {
             "type": "p",
-            "html": "以下版本使用输入流状态检查，能拒绝非数字和缺失输入，请用真实 C++17 编译器运行。离线实验版只接收数量齐全的合法数字，仍检查数值范围；JSCPP 不支持这里的流状态判断。"
+            "html": "以下版本使用输入流状态检查，能拒绝非数字和缺失输入。内置 JSCPP 已支持 `!(cin >> x)` 流状态判断，可直接离线运行；也可点「在线编译运行」用真实 C++17 编译器验证。"
           },
           {
             "type": "code",
@@ -835,7 +993,7 @@ window.LESSONS = [
     ],
     "lab": {
       "title": "实验 03：最大公约数与平方",
-      "desc": "输入两个 0..1000 的整数，用函数计算最大公约数和第一个数的平方。本课程约定 gcd(0,0)=0；超出范围的情况先拒绝，避免平方溢出。 离线版请输入数量齐全的数字；非数字/缺失输入检查见讲义的完整 C++17 示例。",
+      "desc": "输入两个 0..1000 的整数，用函数计算最大公约数和第一个数的平方。本课程约定 gcd(0,0)=0；超出范围的情况先拒绝，避免平方溢出。 离线版也支持 `!(cin >> x)` 输入检查，可直接运行；完整 C++17 示例仍可在线编译运行。",
       "starter": "#include <iostream>\nusing namespace std;\n\nint gcd(int a, int b) {\n    while (b != 0) {\n        int r = a % b;\n        a = b;\n        b = r;\n    }\n    return a;\n}\n\nint square(int x) {\n    return x * x;\n}\n\nint main() {\n    int a, b;\n    cin >> a >> b;\n    if (a < 0 || a > 1000 || b < 0 || b > 1000) {\n        cout << \"输入错误\" << endl;\n        return 1;\n    }\n    cout << \"gcd=\" << gcd(a, b) << endl;\n    cout << \"square=\" << square(a) << endl;\n    return 0;\n}",
       "stdin": "48 18\n",
       "expected": "gcd=6\nsquare=2304",
@@ -894,6 +1052,60 @@ window.LESSONS = [
         "answer": 2,
         "explain": "f(4) = 4 × 3 × 2 × 1 = 24。",
         "topic": "递归"
+      },
+      {
+        "q": "下面哪一行是合法的函数声明（原型）？",
+        "options": [
+          "int add(int a, int b);",
+          "add(int a, int b);",
+          "int add(a, b);",
+          "function add(int a, int b)"
+        ],
+        "answer": 0,
+        "explain": "函数原型要写全返回类型、函数名和参数类型，以分号结尾；参数名可以省略但类型不能省。",
+        "topic": "函数声明"
+      },
+      {
+        "q": "局部变量 int x = 1; 定义在函数内部，它的作用域是？",
+        "options": [
+          "整个程序",
+          "从定义处到所在代码块结束",
+          "只有 main 函数可用",
+          "整个文件"
+        ],
+        "answer": 1,
+        "explain": "局部变量只在自己所在的代码块内可见，离开花括号就失效。",
+        "topic": "作用域"
+      }
+    ],
+    "takeaway": "函数把一段逻辑包成可复用的积木：先写清参数和返回值契约，再用小测试验证；递归必须有基准情形。",
+    "prereq": "第 02 课",
+    "day": "第 3 天",
+    "selfCheck": [
+      { "q": "值传递和引用传递有什么区别？", "a": "值传递复制一份，函数内修改不影响调用者；引用传递是别名，可以修改调用者变量。" },
+      { "q": "递归函数必须具备哪两个要素？", "a": "基准情形（终止条件）和向基准推进的递归步骤，否则会无限递归导致栈溢出。" },
+      { "q": "函数声明（原型）的作用是什么？", "a": "告诉编译器函数名、参数和返回类型，让调用写在定义之前也能通过编译。" }
+    ],
+    "cheatsheet": [
+      {
+        "title": "定义与调用",
+        "code": "int add(int a, int b) {\n    return a + b;\n}\n\nint main() {\n    cout << add(2, 3);   // 5\n    return 0;\n}"
+      },
+      {
+        "title": "先声明后使用",
+        "code": "int add(int a, int b);   // 函数声明（原型）\n\nint main() {\n    cout << add(2, 3);\n    return 0;\n}\n\nint add(int a, int b) { return a + b; }"
+      },
+      {
+        "title": "值传递",
+        "code": "void change(int x) { x = 100; }   // 改的是副本\nint a = 3;\nchange(a);                       // a 仍然是 3"
+      },
+      {
+        "title": "递归两要素",
+        "code": "int fact(int n) {\n    if (n <= 1) return 1;   // 基准情形\n    return n * fact(n - 1); // 向基准推进\n}"
+      },
+      {
+        "title": "用 assert 写小测试",
+        "code": "#include <cassert>\nassert(isPrime(2));\nassert(!isPrime(1));\nassert(isPrime(29));\n// 编译时不要加 -DNDEBUG，否则 assert 会被移除"
       }
     ],
     "next": "l4"
@@ -1123,6 +1335,64 @@ window.LESSONS = [
         "answer": 1,
         "explain": "普通 int 参数是副本；传入地址后，函数通过 *a / *b 直接修改原变量。",
         "topic": "值传递与指针"
+      },
+      {
+        "q": "int a[5] = {1, 2, 3}; 那么 a[3] 的值是多少？",
+        "options": [
+          "0",
+          "未定义",
+          "3",
+          "编译错误"
+        ],
+        "answer": 0,
+        "explain": "部分初始化时，剩余元素会被自动初始化为 0，所以 a[3] 和 a[4] 都是 0。",
+        "topic": "数组初始化"
+      },
+      {
+        "q": "int& r = x; 中 r 是什么？",
+        "options": [
+          "x 的副本",
+          "x 的别名，修改 r 就是修改 x",
+          "指向 x 的指针",
+          "一个不能修改的常量"
+        ],
+        "answer": 1,
+        "explain": "引用是已有变量的别名，必须初始化，之后修改 r 就等于修改 x。",
+        "topic": "引用"
+      }
+    ],
+    "takeaway": "日常先用 vector/string 表达数据；数组、引用、指针帮你理解内存布局、边界和生命周期。",
+    "prereq": "第 03 课",
+    "day": "第 4 天",
+    "selfCheck": [
+      { "q": "int a[5] 的合法下标范围是多少？", "a": "0 到 4；访问 a[5] 越界，行为未定义。" },
+      { "q": "int* p = &x; *p = 20; 之后 x 是多少？", "a": "20；*p 解引用直接修改了 x。" },
+      { "q": "为什么日常优先用 vector 而不是裸数组？", "a": "vector 自动管理容量，可动态扩容，size() 给出长度，配合 at() 还能检查越界。" }
+    ],
+    "cheatsheet": [
+      {
+        "title": "vector 与 string（标准 C++）",
+        "code": "#include <vector>\n#include <string>\n\nvector<int> v = {1, 2, 3};\nv.push_back(4);        // 末尾追加\ncout << v.size();      // 4\nstring s = \"hello\";\ncout << s.size();      // 5"
+      },
+      {
+        "title": "数组与合法下标",
+        "code": "int a[5] = {1, 2, 3, 4, 5};\n// 合法下标 0..4；a[5] 越界，行为未定义\nfor (int i = 0; i < 5; ++i) cout << a[i] << ' ';"
+      },
+      {
+        "title": "指针：保存地址",
+        "code": "int x = 10;\nint* p = &x;   // p 指向 x\n*p = 20;       // 通过指针修改 x，x 现在是 20\ncout << x;     // 20"
+      },
+      {
+        "title": "引用：别名",
+        "code": "int x = 10;\nint& r = x;    // r 是 x 的别名，必须初始化\nr = 30;        // x 也变成 30\n// 引用一旦绑定不能改指向别的变量"
+      },
+      {
+        "title": "用指针交换两个变量",
+        "code": "void swapInt(int* a, int* b) {\n    int t = *a;\n    *a = *b;\n    *b = t;\n}\n// 调用：swapInt(&x, &y);"
+      },
+      {
+        "title": "数组反转模板",
+        "code": "void reverseArr(int* a, int n) {\n    for (int i = 0, j = n - 1; i < j; ++i, --j) {\n        int t = a[i]; a[i] = a[j]; a[j] = t;\n    }\n}"
       }
     ],
     "next": "l5"
@@ -1289,7 +1559,7 @@ window.LESSONS = [
         "blocks": [
           {
             "type": "p",
-            "html": "以下版本使用输入流状态检查，能拒绝非数字和缺失输入，请用真实 C++17 编译器运行。离线实验版只接收数量齐全的合法数字，仍检查数值范围；JSCPP 不支持这里的流状态判断。"
+            "html": "以下版本使用输入流状态检查，能拒绝非数字和缺失输入。内置 JSCPP 已支持 `!(cin >> x)` 流状态判断，可直接离线运行；也可点「在线编译运行」用真实 C++17 编译器验证。"
           },
           {
             "type": "code",
@@ -1301,7 +1571,7 @@ window.LESSONS = [
     ],
     "lab": {
       "title": "实验 05：成绩统计器（项目）",
-      "desc": "输入学生人数和成绩，输出从高到低的排序、平均分、最高分和最低分。先运行，再尝试增加「及格人数」统计。 离线版请输入数量齐全的数字；非数字/缺失输入检查见讲义的完整 C++17 示例。",
+      "desc": "输入学生人数和成绩，输出从高到低的排序、平均分、最高分和最低分。先运行，再尝试增加「及格人数」统计。 离线版也支持 `!(cin >> x)` 输入检查，可直接运行；完整 C++17 示例仍可在线编译运行。",
       "starter": "#include <iostream>\nusing namespace std;\n\nvoid sortDesc(int* a, int n) {\n    for (int i = 0; i < n - 1; i++) {\n        for (int j = 0; j < n - 1 - i; j++) {\n            if (a[j] < a[j + 1]) {\n                int t = a[j];\n                a[j] = a[j + 1];\n                a[j + 1] = t;\n            }\n        }\n    }\n}\n\nint main() {\n    int n;\n    cout << \"学生人数: \";\n    cin >> n;\n    if (n < 1 || n > 100) {\n        cout << \"人数错误\" << endl;\n        return 1;\n    }\n    int scores[100];\n    int sum = 0;\n    for (int i = 0; i < n; i++) {\n        cin >> scores[i];\n    if (scores[i] < 0 || scores[i] > 100) {\n            cout << \"成绩错误\" << endl;\n            return 1;\n        }\n        sum += scores[i];\n    }\n    sortDesc(scores, n);\n    cout << \"从高到低: \";\n    for (int i = 0; i < n; i++) cout << scores[i] << \" \";\n    cout << endl;\n    cout << \"平均分: \" << sum * 1.0 / n << endl;\n    cout << \"最高分: \" << scores[0] << \" 最低分: \" << scores[n - 1] << endl;\n    return 0;\n}",
       "stdin": "5\n88 92 75 100 60\n",
       "expected": "学生人数: 从高到低: 100 92 88 75 60 \n平均分: 83\n最高分: 100 最低分: 60",
@@ -1363,6 +1633,60 @@ window.LESSONS = [
         "answer": 0,
         "explain": "std::sort 接受迭代器区间和可选比较器；greater<int>() 让元素按从大到小排列。",
         "topic": "STL 与算法"
+      },
+      {
+        "q": "下面关于冒泡排序的说法，哪一个是正确的？",
+        "options": [
+          "最好情况也一定是 O(n²)，无法提前结束",
+          "加入 swapped 标记后，已有序的数组可提前结束，最好情况 O(n)",
+          "冒泡排序的时间复杂度是 O(n log n)",
+          "冒泡排序需要 O(n) 额外空间"
+        ],
+        "answer": 1,
+        "explain": "每轮记录是否发生交换，某一轮没有交换说明已经有序，可以提前结束；冒泡是原地排序，额外空间 O(1)。",
+        "topic": "冒泡排序"
+      },
+      {
+        "q": "统计分数段时，为什么 if / else if 的顺序要从高分段往低分段写？",
+        "options": [
+          "让代码更长",
+          "条件从上到下依次匹配，从高到低才能正确归段",
+          "顺序不影响结果",
+          "因为编译器要求"
+        ],
+        "answer": 1,
+        "explain": "else if 只会进入第一个成立的分支；如果先判断 >= 60，90 分的成绩就会被错分到及格段。",
+        "topic": "条件覆盖"
+      }
+    ],
+    "takeaway": "项目题先拆函数、定输入契约，再实现和验收；冒泡排序 O(n²) 适合入门，标准库排序才是日常首选。",
+    "prereq": "第 04 课",
+    "day": "第 5 天",
+    "selfCheck": [
+      { "q": "从大到小冒泡排序，内层循环 j 的范围是什么？", "a": "j < n - 1 - i；每轮把最小值换到末尾，后面已排好的元素不用再比较。" },
+      { "q": "冒泡排序的时间复杂度是多少？", "a": "O(n²)；如果加 swapped 标记，数据已有序时可提前结束，最好情况 O(n)。" },
+      { "q": "标准库对 vector 降序排序怎么写？", "a": "sort(v.begin(), v.end(), greater<int>()); 需要 <algorithm> 和 <functional>。" }
+    ],
+    "cheatsheet": [
+      {
+        "title": "从大到小冒泡排序",
+        "code": "for (int i = 0; i < n - 1; ++i) {\n    for (int j = 0; j < n - 1 - i; ++j) {\n        if (a[j] < a[j + 1]) {\n            int t = a[j]; a[j] = a[j + 1]; a[j + 1] = t;\n        }\n    }\n}"
+      },
+      {
+        "title": "复杂度速记",
+        "code": "// O(1) 常数   O(log n) 二分   O(n) 一次遍历\n// O(n log n) 归并/快排平均   O(n^2) 冒泡/选择/插入"
+      },
+      {
+        "title": "标准库排序（需 <algorithm>）",
+        "code": "#include <algorithm>\n#include <functional>\nsort(v.begin(), v.end());                 // 升序\nsort(v.begin(), v.end(), greater<int>()); // 降序"
+      },
+      {
+        "title": "分数段统计模板",
+        "code": "int pass = 0, a = 0, b = 0, c = 0, d = 0, e = 0;\nfor (int i = 0; i < n; ++i) {\n    if (scores[i] >= 90) a++;\n    else if (scores[i] >= 80) b++;\n    else if (scores[i] >= 70) c++;\n    else if (scores[i] >= 60) d++;\n    else e++;\n    if (scores[i] >= 60) pass++;\n}"
+      },
+      {
+        "title": "验收清单",
+        "code": "// 输入：1 人 / 100 人；重复、有序、逆序；非法或缺失成绩\n// 性质：五段人数之和 == n；及格人数 == 前四段之和\n// 输出：总和不变，排序后从大到小"
       }
     ],
     "next": null

@@ -6,7 +6,7 @@
   "type": "commonjs",
   "scripts": {
     "build": "node scripts/build.cjs",
-    "test": "node scripts/check-build.cjs && node tests/test-dock.cjs && node tests/test-review-fixes.cjs && node tests/test-selection-resize.cjs && node tests/test-curriculum.cjs"
+    "test": "node scripts/check-build.cjs && node tests/test-dock.cjs && node tests/test-review-fixes.cjs && node tests/test-selection-resize.cjs && node tests/test-curriculum.cjs && node tests/test-ai-errors.cjs && node tests/test-ai-abort.cjs && node tests/test-jscpp-stream.cjs && node tests/test-quiz-flow.cjs"
   },
   "devDependencies": {
     "playwright-core": "^1.66.1"

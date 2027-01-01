@@ -6,6 +6,15 @@
 
 打开根目录的 `index.html` 即可离线浏览。离线运行器不需要安装编译器；“在线 g++17”按钮会请求 Godbolt API，需要网络。
 
+## 在线助手
+
+在「设置 → 模型」勾选「启用在线模型」，填写 OpenAI 兼容接口的 Base URL、API Key 和模型名（可先点「获取模型列表」）。
+
+- 该服务必须允许浏览器跨域（CORS）且当前网络可访问。`https://api.openai.com/v1` 在部分网络会返回 403 且不带 CORS 头，页面只能得到 `Failed to fetch`。
+- 从 GitHub Pages 页面实测可访问的地址示例（未带 Key 时返回 401，说明 CORS 正常）：`https://api.deepseek.com`（模型如 `deepseek-chat`）、`https://api.siliconflow.cn/v1`、`https://api.moonshot.cn/v1`、`https://dashscope.aliyuncs.com/compatible-mode/v1`、`https://open.bigmodel.cn/api/paas/v4`。模型名与 Key 以各服务文档为准。
+- Base URL 可填根地址，也可直接粘贴以 `/chat/completions` 或 `/models` 结尾的地址，应用会自动归一化。
+- API Key 只保存在当前页面的 `localStorage` 中，并直接发送给你填写的服务；不要使用来路不明的第三方中转。
+
 ## 从源码重新构建
 
 要求 Node.js 18+。先安装测试依赖，再构建：
@@ -46,4 +55,6 @@ npm test
 - 右侧栏可拖动边界调宽，也支持方向键、Shift 加速及 Home/End，桌面与窄屏宽度分别记忆。
 - 六课现有 37 个讲义章节，补充现代容器、边界测试、输入契约和后续路线。来源与课程安排见 docs/curriculum-sources.md。
 - npm test 包含划词/调宽回归，以及全部六课实验初始代码、参考答案和练习答案的 18 次离线执行。
-- 离线仅保证数量齐全的数字输入；非数字/EOF 检查及 STL 拓展示例须用真实 C++17 编译器，本轮未验证外部在线服务。
+- 离线 JSCPP 已补丁支持 `!(cin >> x)`、`if (cin >> x)`、`while (cin >> x)` 与 `!cin` 流状态判断；STL 拓展示例仍须用真实 C++17 编译器，外部在线服务未验证。
+- 界面按钮改用内联 SVG 图标，助教发送/中止合并为同一个按钮（空闲发送、请求中显示停止方块）。
+- 测验改为一次性作答、统一交卷检查，交卷后弹出结果与纠错解析弹窗，支持只看错题和再测一次。
