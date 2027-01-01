@@ -133,6 +133,7 @@
   let aiBusy = false;
   let aiAbort = null;
   let quizReviewOnlyWrong = false;
+  let aiNoteBusy = false;
   let saveTimer = null;
 
   function saveState() {
@@ -623,6 +624,11 @@
     return `<div class="card">
       <h3>学习笔记</h3>
       <p class="notes-tip">自动保存在本机浏览器。</p>
+      <div class="notes-ai-bar">
+        <button class="btn small primary" data-action="ai-note-summary" title="让 AI 总结当前课程并追加到笔记">${icon("sparkles")}AI 总结到笔记</button>
+        <button class="btn small" data-action="ai-note-rewrite" title="让 AI 整理并改写现有笔记">${icon("pencil")}AI 整理笔记</button>
+        <span class="notes-ai-status" id="${id("noteAiStatus")}"></span>
+      </div>
       <div class="notes-grid">
         <div>
           <label class="small muted">我的笔记</label>
@@ -964,6 +970,97 @@
     toast("已重置本课测验，可以重新作答", "");
   }
 
+  /* ===================== AI 笔记 ===================== */
+  function syncNoteInputs() {
+    const p = currentProgress();
+    const note = $("#noteInput");
+    if (note) note.value = p.notes || "";
+    const dockNote = $("#dockNoteInput");
+    if (dockNote) dockNote.value = p.notes || "";
+  }
+  function localLessonSummary(l, p) {
+    const lines = [`## ${l.num} ${l.title} · 学习总结`, "", "### 本课要点"];
+    (l.objectives || []).forEach(o => lines.push(`- ${o}`));
+    if (l.takeaway) lines.push("", "### 一句话记住", l.takeaway);
+    if (l.cheatsheet && l.cheatsheet.length) {
+      lines.push("", "### 速查卡");
+      l.cheatsheet.forEach(c => lines.push(`- **${c.title}**`, "", "```cpp", String(c.code || ""), "```", ""));
+    }
+    if (p.quiz.submitted) {
+      const weak = [...new Set(l.quiz.filter((q, i) => p.quiz.answers[i] !== q.answer).map(q => q.topic))];
+      if (weak.length) lines.push("### 需要巩固", weak.map(t => "- " + t).join("\n"), "");
+    }
+    lines.push(`> 由 AI 助教生成 · ${new Date().toLocaleString("zh-CN")}`);
+    return lines.join("\n");
+  }
+  function applyNoteDirectives(text) {
+    const p = currentProgress();
+    let notes = String(p.notes || "");
+    let changed = false;
+    const cleaned = String(text || "").replace(/```note(-append)?[ \t]*\r?\n([\s\S]*?)```/g, (m, append, body) => {
+      const block = String(body || "").trim();
+      if (!block) return "";
+      if (append) notes = notes.trim() ? notes.replace(/\s+$/, "") + "\n\n" + block : block;
+      else notes = block;
+      changed = true;
+      return "";
+    });
+    if (changed) {
+      p.notes = notes;
+      saveState();
+      syncNoteInputs();
+    }
+    return { content: cleaned.trim(), noteChanged: changed };
+  }
+  async function generateAiNote(mode) {
+    const l = currentLesson();
+    const p = currentProgress();
+    const cfg = state.settings.ai;
+    const existing = String(p.notes || "").trim();
+    if (!(cfg.enabled && cfg.baseUrl)) return localLessonSummary(l, p);
+    const ed = activeEditor();
+    const code = (ed && ed.value) || p.code || l.lab.starter || "";
+    const prompt = mode === "rewrite"
+      ? `请把下面的现有笔记整理、补充并改写为一份结构清晰的中文 Markdown 学习笔记。只输出笔记正文，不要解释。\n\n现有笔记：\n${existing || "（暂无）"}`
+      : `请根据当前课程内容输出一份简洁的中文 Markdown 学习总结，用于追加到学生笔记。只输出总结正文，不要解释。`;
+    return callOnlineAI(prompt, l, code, cfg, null, { noHistory: true, systemExtra: "你现在在帮学生写学习笔记，输出可直接保存为 Markdown 的正文。" });
+  }
+  async function aiNoteWrite(mode) {
+    if (aiNoteBusy) return;
+    aiNoteBusy = true;
+    const l = currentLesson();
+    const p = currentProgress();
+    const online = !!(state.settings.ai.enabled && state.settings.ai.baseUrl);
+    const statuses = $$("#noteAiStatus, #dockNoteAiStatus");
+    statuses.forEach(el => { el.textContent = mode === "rewrite" ? "AI 正在整理笔记…" : "AI 正在总结…"; });
+    try {
+      let text;
+      let fallback = false;
+      try {
+        text = await generateAiNote(mode);
+      } catch (e) {
+        if (!online) throw e;
+        text = localLessonSummary(l, p);
+        fallback = true;
+      }
+      text = String(text || "").trim().replace(/^```(?:markdown|md)?\s*\n?/i, "").replace(/\n?```$/i, "").trim();
+      if (!text) throw new Error("AI 返回了空内容");
+      if (mode === "rewrite") p.notes = text;
+      else p.notes = String(p.notes || "").trim() ? String(p.notes).replace(/\s+$/, "") + "\n\n" + text : text;
+      saveState();
+      syncNoteInputs();
+      const done = fallback ? "在线模型失败，已用本地要点生成并写入笔记" : "已写入笔记";
+      statuses.forEach(el => { el.textContent = done; });
+      toast(fallback ? "在线模型失败，已用本地要点写入笔记" : (mode === "rewrite" ? "AI 已整理并更新笔记" : "AI 总结已写入笔记"), fallback ? "warn" : "ok");
+    } catch (e) {
+      const msg = "AI 生成失败：" + (e && e.message ? e.message : e);
+      statuses.forEach(el => { el.textContent = msg; });
+      toast(msg, "warn");
+    } finally {
+      aiNoteBusy = false;
+    }
+  }
+
   /* ===================== 助教 ===================== */
   function mdToHtml(src) {
     let s = esc(src || "");
@@ -1013,6 +1110,10 @@
     const q = String(question || "").trim();
     const lower = q.toLowerCase();
     const p = currentProgress();
+    if (/(总结|整理|写入|更新|记到).{0,8}笔记|笔记.{0,8}(总结|整理|写入|更新)/.test(q)) {
+      const summary = localLessonSummary(l, p);
+      return `已根据当前课程整理学习总结并写入笔记：\n\n${summary}\n\n\`\`\`note-append\n${summary}\n\`\`\``;
+    }
     const features = [];
     if (/#include\s*<iostream>/.test(code)) features.push("引入输入输出流库 `<iostream>`，所以可以使用 `cin` / `cout`。");
     if (/using\s+namespace\s+std/.test(code)) features.push("使用 `using namespace std;`，省去每次写 `std::`。");
@@ -1114,13 +1215,14 @@
     return message || "未知错误";
   }
 
-  async function callOnlineAI(question, l, code, cfg = state.settings.ai, externalCtrl = null) {
+  async function callOnlineAI(question, l, code, cfg = state.settings.ai, externalCtrl = null, opts = {}) {
     const url = normalizeAiBaseUrl(cfg.baseUrl) + "/chat/completions";
     const ctrl = externalCtrl || new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 30000);
     try {
-      const sys = `你是“助教”，一个耐心、简洁的中文 C++ 助教。当前课程：《${l.num} ${l.title}》。课程目标：${(l.objectives || []).join("；")}。\n当前编辑器代码：\n${code}\n\n请用中文回答，先给结论再给步骤；代码用 Markdown 代码块；不要编造不存在的 API。`;
-      const history = (state.chat || []).slice(-8).map(m => ({ role: m.role === "user" ? "user" : "assistant", content: String(m.content || "").slice(0, 2000) }));
+      const noteRule = opts.noHistory ? "" : "\n当学生要求你总结、整理或修改笔记时，可在回答末尾输出 ```note 代码块（内容为替换后的完整笔记）或 ```note-append 代码块（追加内容），应用会自动写入学生笔记；普通回答不要输出这两个代码块。";
+      const sys = `你是“助教”，一个耐心、简洁的中文 C++ 助教。当前课程：《${l.num} ${l.title}》。课程目标：${(l.objectives || []).join("；")}。\n当前编辑器代码：\n${code}\n\n请用中文回答，先给结论再给步骤；代码用 Markdown 代码块；不要编造不存在的 API。${opts.systemExtra ? "\n" + opts.systemExtra : ""}${noteRule}`;
+      const history = opts.noHistory ? [] : (state.chat || []).slice(-8).map(m => ({ role: m.role === "user" ? "user" : "assistant", content: String(m.content || "").slice(0, 2000) }));
       const headers = { "Content-Type": "application/json" };
       if (cfg.apiKey) headers.Authorization = "Bearer " + cfg.apiKey;
       let r, text;
@@ -1191,6 +1293,9 @@
     if (aborted) {
       toast("已中止本次回答", "warn");
     } else if (reply) {
+      const applied = applyNoteDirectives(reply.content);
+      reply.content = applied.content || "（已更新笔记）";
+      if (applied.noteChanged) toast("AI 已更新笔记", "ok");
       state.chat.push({ role: "assistant", content: reply.content });
       if (state.chat.length > 60) state.chat = state.chat.slice(-60);
     }
@@ -1619,6 +1724,8 @@
     if (action === "quiz-result") { openQuizResultModal(); return; }
     if (action === "quiz-review") { openQuizReviewModal(); return; }
     if (action === "reset-quiz") { resetQuiz(); return; }
+    if (action === "ai-note-summary") { aiNoteWrite("append"); return; }
+    if (action === "ai-note-rewrite") { aiNoteWrite("rewrite"); return; }
     if (action === "open-dashboard") { openDashboard(); return; }
     if (action === "open-settings") { openSettings(); return; }
     if (action === "close-modal") { closeModal(); return; }
@@ -1773,9 +1880,10 @@
     }
     const aiQuick = $("#aiQuick");
     if (aiQuick) aiQuick.addEventListener("click", e => {
-      const chip = e.target.closest("[data-quick]");
+      const chip = e.target.closest("[data-quick],[data-quick-note]");
       if (!chip) return;
-      sendAI(chip.dataset.quick);
+      if (chip.dataset.quickNote) aiNoteWrite(chip.dataset.quickNote);
+      else sendAI(chip.dataset.quick);
     });
     document.addEventListener("keydown", e => {
       if (e.key === "Escape") { closeModal(); closePanels(); }

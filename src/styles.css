@@ -440,6 +440,8 @@ body.light .output-card { background: #0a1020; color: #e3ecff; }
 .review-answers { display: grid; gap: 3px; margin: 8px 0 6px; font-size: 12px; color: var(--muted); line-height: 1.65; }
 .review-item.wrong .review-answers span:first-child { color: var(--red); }
 .review-explain { font-size: 12px; line-height: 1.7; color: var(--muted); border-top: 1px dashed var(--border); padding-top: 6px; }
+.notes-ai-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0 10px; }
+.notes-ai-status { font-size: 11px; color: var(--muted); }
 
 /* ===== Notes ===== */
 .notes-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }

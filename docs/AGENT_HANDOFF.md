@@ -60,6 +60,13 @@
 - 主栏讲义、实验、测验三个标签右侧显示完成状态（笔记不显示）：0% 空心圆、100% 绿色打钩、1–99% 百分比进度环（`tabProgressFor` / `tabStatusHtml` / `renderTabStatuses`）。
 - 进度口径：讲义=`read`；实验=成功运行 50% + 通过练习 50%；测验=`best/题数`。状态随 `updateStatsUI` 实时刷新。
 
+## 2026-12-31 AI 总结与笔记改写
+
+- 笔记页新增「AI 总结到笔记」（追加）与「AI 整理笔记」（改写）按钮；助教快捷区新增「总结」一键写入笔记。
+- 在线模型开启时调用 `callOnlineAI(..., { noHistory: true })` 生成 Markdown 笔记，失败自动回退到 `localLessonSummary`；离线模式直接用本地课程要点/速查卡生成。
+- 助教聊天回复中的 ```` ```note ```` 代码块会替换当前课笔记，```` ```note-append ```` 会追加；`applyNoteDirectives` 解析并同步主栏/右侧笔记输入框与 localStorage，聊天气泡中不显示原始指令块。
+- 新增 `tests/test-ai-notes.cjs` 覆盖离线总结/整理、聊天指令与在线按钮，已加入 `npm test`。
+
 ## 2026-12-31 在线助手修复
 
 - `src/app.js` 的 Base URL 统一经 `normalizeAiBaseUrl`：缺协议自动补 `https://`，去掉尾部 `/chat/completions` 或 `/models`；`callOnlineAI` 与获取模型列表共用。
